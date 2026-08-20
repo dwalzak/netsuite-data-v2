@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetSuite Data v2 - Source Manager</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>NetSuite Data v2 &mdash; Source Manager</h1>
+    <div class="health">
+      <span><span id="dot-session" class="dot"></span>Session</span>
+      <span><span id="dot-sql" class="dot"></span>SQL Server</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <button class="primary" id="btn-add">+ Add source</button>
+      <button id="btn-login">Log in to NetSuite</button>
+      <button id="btn-run-all">Run all enabled</button>
+      <button id="btn-refresh">Refresh</button>
+      <button id="btn-settings">&#9881; Settings</button>
+      <button id="btn-backup" title="Backup sources, settings, and credentials">💾 Backup</button>
+      <button id="btn-restore" title="Restore from a previous backup">🔄 Restore</button>
+      <span class="spacer"></span>
+      <span class="run-banner" id="run-banner" hidden>
+        <span id="run-banner-text">● A run is in progress…</span>
+        <button type="button" id="btn-cancel-run">Cancel</button>
+      </span>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>On</th>
+          <th>Name</th>
+          <th>Source</th>
+          <th>Target table</th>
+          <th>Keys</th>
+          <th>Schedule</th>
+          <th>Last run</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>No sources yet. Click “+ Add source” to create one.</div>
+    <details class="log-panel" id="log-panel">
+      <summary>Activity log</summary>
+      <pre id="log-output"></pre>
+    </details>
+  </main>
+
+  <dialog id="settings-dialog">
+    <form id="settings-form" method="dialog">
+      <div class="dialog-head">Settings</div>
+      <div class="body">
+        <div class="section-label">NetSuite</div>
+        <div>
+          <label for="s-ns-account">Account ID</label>
+          <input type="text" id="s-ns-account" placeholder="e.g. 7266987" />
+        </div>
+        <div class="row">
+          <div>
+            <label for="s-ns-email">Login email</label>
+            <input type="text" id="s-ns-email" />
+          </div>
+          <div>
+            <label for="s-ns-password">Password (optional)</label>
+            <input type="password" id="s-ns-password" />
+            <div class="hint">Only needed for unattended scheduled runs.</div>
+          </div>
+        </div>
+        <div class="section-label">SuiteQL Query Tool</div>
+        <div class="row">
+          <div><label for="s-ns-scriptid">Script ID</label><input type="text" id="s-ns-scriptid" placeholder="3850" /></div>
+          <div><label for="s-ns-deployid">Deploy ID</label><input type="text" id="s-ns-deployid" placeholder="1" /></div>
+        </div>
+        <div class="hint">Internal ids of the deployed SuiteQL Query Tool Suitelet (found in the "Share query" URL: <code>script=...&amp;deploy=...</code>). Sources can override these individually.</div>
+        <div class="section-label">SQL Server</div>
+        <div class="row">
+          <div><label for="s-sql-server">Server</label><input type="text" id="s-sql-server" placeholder="localhost" /></div>
+          <div><label for="s-sql-instance">Instance (optional)</label><input type="text" id="s-sql-instance" placeholder="SQLEXPRESS" /></div>
+        </div>
+        <div class="row">
+          <div><label for="s-sql-database">Database</label><input type="text" id="s-sql-database" placeholder="NetSuiteData" /></div>
+          <div>
+            <label for="s-sql-auth">Authentication</label>
+            <select id="s-sql-auth">
+              <option value="sql">SQL login</option>
+              <option value="ntlm">Windows (NTLM)</option>
+              <option value="trusted">Windows (trusted)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div><label for="s-sql-user">User</label><input type="text" id="s-sql-user" /></div>
+          <div><label for="s-sql-password">Password</label><input type="password" id="s-sql-password" /></div>
+        </div>
+        <div class="row">
+          <div><label for="s-sql-domain">Domain (NTLM)</label><input type="text" id="s-sql-domain" /></div>
+          <div><label for="s-sql-port">Port (optional)</label><input type="text" id="s-sql-port" placeholder="1433" /></div>
+        </div>
+        <div class="check"><input type="checkbox" id="s-sql-encrypt" /><label for="s-sql-encrypt">Encrypt connection</label></div>
+        <div class="check"><input type="checkbox" id="s-sql-trust" /><label for="s-sql-trust">Trust server certificate</label></div>
+      </div>
+      <div class="form-error" id="settings-error"></div>
+      <div class="dialog-foot">
+        <button type="button" id="settings-test">Test SQL</button>
+        <button type="button" id="settings-cancel">Close</button>
+        <button type="button" class="primary" id="settings-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="restore-dialog">
+    <form id="restore-form" method="dialog">
+      <div class="dialog-head">Restore from Backup</div>
+      <div class="body">
+        <p>Select a backup to restore:</p>
+        <div id="restore-list" style="max-height: 300px; overflow-y: auto;"></div>
+        <div id="restore-no-backups" style="text-align: center; color: var(--muted); padding: 2rem;">No backups found</div>
+      </div>
+      <div class="form-error" id="restore-error"></div>
+      <div class="dialog-foot">
+        <button type="button" id="restore-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="form-dialog">
+    <form id="source-form" method="dialog">
+      <div class="dialog-head" id="form-title">Add source</div>
+      <div class="body">
+        <input type="hidden" id="f-id" />
+        <div>
+          <label for="f-name">Name</label>
+          <input type="text" id="f-name" required placeholder="e.g. Open Sales Orders" />
+        </div>
+        <div>
+          <label for="f-type">Source type</label>
+          <select id="f-type">
+            <option value="suiteql">SuiteQL query</option>
+            <option value="savedSearch">Saved Search</option>
+            <option value="dataset">Dataset</option>
+            <option value="report">Report</option>
+            <option value="workbook">Workbook</option>
+          </select>
+        </div>
+        <div id="f-query-wrap">
+          <label for="f-query">SuiteQL query</label>
+          <textarea id="f-query" rows="8" spellcheck="false" placeholder="SELECT id, tranid, trandate FROM transaction WHERE type = 'SalesOrd'" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+          <div class="hint">Paste or write the SELECT statement. Test it first in NetSuite's SuiteQL Query Tool, then paste it here.</div>
+          <details>
+            <summary style="cursor: pointer; margin: 0.4rem 0;">Advanced: override Script/Deploy ID for this query</summary>
+            <div class="row">
+              <div><label for="f-scriptId">Script ID</label><input type="text" id="f-scriptId" placeholder="uses Settings default" /></div>
+              <div><label for="f-deployId">Deploy ID</label><input type="text" id="f-deployId" placeholder="uses Settings default" /></div>
+            </div>
+          </details>
+        </div>
+        <div id="f-netsuiteId-wrap" hidden>
+          <label for="f-netsuiteId">NetSuite ID or URL</label>
+          <input type="text" id="f-netsuiteId" />
+          <div class="hint">Use the internal ID, or paste the full NetSuite URL. Full URLs are recommended for datasets, reports, and workbooks.</div>
+        </div>
+        <div id="f-url-wrap" hidden>
+          <label>NetSuite URL (preview/test link)</label>
+          <div class="hint" style="word-break: break-all;"><a id="f-url" href="#" target="_blank" rel="noopener"></a></div>
+        </div>
+        <div>
+          <label for="f-roleId">NetSuite Role ID (optional)</label>
+          <input type="text" id="f-roleId" placeholder="e.g. 1581 (IVS) or 1004 (DMS)" />
+          <div class="hint">Roles are tied to subsidiaries — set the role that can see this source's data. Leave blank if your login has only one role. Find it: click your name in NetSuite &rarr; hover a role in "Change Roles" &rarr; the <code>id=</code> number in the link.</div>
+        </div>
+        <div>
+          <label for="f-targetTable">Target SQL table</label>
+          <input type="text" id="f-targetTable" required placeholder="dbo.sales_orders" />
+        </div>
+        <div>
+          <label for="f-primaryKeys">Primary key column(s)</label>
+          <input type="text" id="f-primaryKeys" placeholder="comma-separated, e.g. Internal ID, Line ID" />
+          <div class="hint">Used to upsert (MERGE). Separate multiple columns with commas to form a composite key (e.g. <code>Internal ID, Line ID</code>). Leave blank to full-replace the table each run.</div>
+          <div style="margin-top: 0.4rem;">
+            <button type="button" id="f-key-check">Check uniqueness</button>
+            <span id="f-key-check-result" style="margin-left: 0.5rem; font-size: 0.8rem;"></span>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="f-incColumn">Incremental column (optional)</label>
+            <input type="text" id="f-incColumn" placeholder="e.g. Date Created" />
+          </div>
+          <div>
+            <label for="f-incLookback">Lookback days (optional)</label>
+            <input type="text" id="f-incLookback" placeholder="e.g. 7" />
+          </div>
+        </div>
+        <div>
+          <label for="f-schedule">Schedule (optional)</label>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <input type="time" id="f-schedule-time" placeholder="HH:MM" style="flex: 1;" />
+            <span style="color: var(--muted); font-size: 0.85rem;">Daily at this time</span>
+          </div>
+          <input type="hidden" id="f-schedule" />
+          <div class="hint">Leave blank to run manually only. Or enter a time to run daily (e.g., 6:00 AM).</div>
+        </div>
+         <div>
+           <label for="f-notes">Notes (optional)</label>
+           <textarea id="f-notes" rows="2"></textarea>
+         </div>
+         <div class="check">
+           <input type="checkbox" id="f-stripSubtotal" />
+           <label for="f-stripSubtotal">Strip subtotal line from end of report before importing</label>
+         </div>
+         <div class="check">
+           <input type="checkbox" id="f-skipNullKeys" disabled />
+           <label for="f-skipNullKeys">Skip rows with blank primary key values (requires primary key columns)</label>
+         </div>
+         <div class="check">
+           <input type="checkbox" id="f-enabled" checked />
+           <label for="f-enabled">Enabled</label>
+         </div>
+      </div>
+      <div class="form-error" id="form-error"></div>
+      <div class="dialog-foot">
+        <button type="button" id="form-cancel">Cancel</button>
+        <button type="button" class="primary" id="form-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

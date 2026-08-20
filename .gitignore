@@ -1,0 +1,18 @@
+node_modules/
+dist/
+release/
+
+# secrets & saved login session — never commit
+.env
+auth/
+config/settings.json
+
+# exported data
+data/
+
+# logs / OS cruft
+*.log
+.DS_Store
+Thumbs.db
+*_debug.png
+*_debug.html

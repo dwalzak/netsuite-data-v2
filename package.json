@@ -1,0 +1,84 @@
+{
+  "name": "netsuite-data-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/electron-main.cjs",
+  "description": "NetSuite Data v2 (SuiteQL, searches, datasets, reports, and workbooks)",
+  "scripts": {
+    "login": "tsx src/cli.ts login",
+    "run": "tsx src/cli.ts run",
+    "run-all": "tsx src/cli.ts run-all",
+    "list": "tsx src/cli.ts list",
+    "inspect": "tsx src/cli.ts inspect",
+    "load-file": "tsx src/cli.ts load-file",
+    "serve": "tsx src/serve.ts",
+    "dev": "tsx watch src/serve.ts",
+    "typecheck": "tsc --noEmit",
+    "build:icons": "node convert-icons.mjs && python convert-to-ico.py",
+    "build:electron": "node esbuild.mjs",
+    "electron:dev": "node esbuild.mjs && electron dist/electron-main.cjs",
+    "dist": "npm run build:icons && node esbuild.mjs && electron-builder"
+  },
+  "dependencies": {
+    "csv-parse": "^7.0.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "mssql": "^12.5.5",
+    "node-cron": "^4.2.1",
+    "playwright": "^1.61.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/mssql": "^12.3.0",
+    "@types/node": "^25.9.3",
+    "@types/node-cron": "^3.0.11",
+    "electron": "^42.4.1",
+    "electron-builder": "^26.15.3",
+    "esbuild": "^0.28.1",
+    "icojs": "^1.0.0",
+    "sharp": "^0.35.3",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  },
+  "build": {
+    "appId": "com.netsuitedata.v2app",
+    "productName": "NetSuite Data v2",
+    "directories": {
+      "output": "release"
+    },
+    "asar": false,
+    "files": [
+      "**/*",
+      "!src/**",
+      "!auth/**",
+      "!data/**",
+      "!config/**",
+      "!release/**",
+      "!.env",
+      "!.gitignore",
+      "!tsconfig.json",
+      "!esbuild.mjs",
+      "!convert-icons.mjs",
+      "!assets/icon.svg",
+      "!*.md"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NetSuite Data v2",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
+    }
+  }
+}
