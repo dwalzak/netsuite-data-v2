@@ -82,6 +82,14 @@ Fill in `.env`:
   timestamp is stamped on every row. If a later export has **new** columns, they're added automatically.
 - Column names are sanitised to safe SQL identifiers (spaces/punctuation → `_`).
 
+## IVS Monthly Margins (Income Statement tie-out)
+
+Finance matches location tabs to NetSuite **Income Statement by Location**
+(report `cr=754`). SuiteQL cannot `UNION` the No Project row onto the job/SO
+query. Use the four sources in [`queries/`](queries/README.md): job/SO with
+**502900** back in COGS, plus a No Project source per table. `{{period}}` is
+unchanged.
+
 ## Connecting Excel / Power BI
 
 Point them at the SQL tables (SQL is the hub):

@@ -123,41 +123,6 @@ function sqlLiteral(v: string): string {
 /** SuiteQL has no DECLARE. {{period}} in the query is replaced at run time. */
 const PERIOD_RE = /^[A-Z][a-z]{2} \d{4}$/;
 
-export type SuiteQLPart = {
-  query: string;
-  targetTable: string;
-  primaryKeys: string[];
-  suffix: string;
-};
-
-/** First query is required. extraQuery runs in the same job against extraTargetTable. */
-export function suiteqlParts(
-  source: Pick<
-    Source,
-    'query' | 'targetTable' | 'primaryKeys' | 'extraQuery' | 'extraTargetTable' | 'extraPrimaryKeys'
-  >,
-): SuiteQLPart[] {
-  const parts: SuiteQLPart[] = [
-    {
-      query: source.query ?? '',
-      targetTable: source.targetTable,
-      primaryKeys: source.primaryKeys ?? [],
-      suffix: 'q1',
-    },
-  ];
-  const extra = source.extraQuery?.trim();
-  if (!extra) return parts;
-  const table = source.extraTargetTable?.trim();
-  if (!table) throw new Error('Second SuiteQL query needs a target table.');
-  parts.push({
-    query: extra,
-    targetTable: table,
-    primaryKeys: source.extraPrimaryKeys?.length ? source.extraPrimaryKeys : (source.primaryKeys ?? []),
-    suffix: 'q2',
-  });
-  return parts;
-}
-
 export function applySuiteQLPeriod(sql: string, period?: string | null): string {
   if (!sql.includes('{{period}}')) return sql;
   const p = period?.trim() ?? '';

@@ -22,13 +22,19 @@ export const LastRunSchema = z
   .nullable()
   .optional();
 
+/** An additional SuiteQL statement run in the same session, loading its own table. */
+export const ExtraQuerySchema = z.object({
+  query: z.string().min(1),
+  targetTable: z.string().min(1),
+  primaryKeys: z.array(z.string().min(1)).default([]),
+});
+export type ExtraQuery = z.infer<typeof ExtraQuerySchema>;
+
 function validateSource(
   source: {
     type: SourceType;
     query?: string;
     netsuiteId?: string;
-    extraQuery?: string;
-    extraTargetTable?: string;
   },
   ctx: z.RefinementCtx,
 ): void {
@@ -36,23 +42,12 @@ function validateSource(
   if (!source[field]?.trim()) {
     ctx.addIssue({ code: 'custom', path: [field], message: `${field} is required for ${source.type}` });
   }
-  if (source.type === 'suiteql' && source.extraQuery?.trim() && !source.extraTargetTable?.trim()) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['extraTargetTable'],
-      message: 'Second SuiteQL query needs a target table.',
-    });
-  }
 }
 
 const SourceFields = {
   name: z.string().min(1),
   type: SourceTypeSchema.default('suiteql'),
   query: z.string().optional(),
-  extraQuery: z.string().optional(),
-  extraTargetTable: z.string().optional(),
-  extraPrimaryKeys: z.array(z.string().min(1)).optional(),
-  period: z.string().optional(),
   netsuiteId: z.string().optional(),
   scriptId: z.string().nullable().optional(),
   deployId: z.string().nullable().optional(),
@@ -65,6 +60,10 @@ const SourceFields = {
   stripSubtotal: z.boolean().default(false),
   skipNullKeys: z.boolean().default(false),
   roleId: z.string().nullable().optional(),
+  /** Replaces {{period}} in every SuiteQL query of this source (e.g. "Aug 2026"). */
+  period: z.string().nullable().optional(),
+  /** More SuiteQL queries run by the same source, each into its own table. */
+  extraQueries: z.array(ExtraQuerySchema).default([]),
 };
 
 export const SourceSchema = z
