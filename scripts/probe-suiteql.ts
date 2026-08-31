@@ -9,6 +9,7 @@ import { ensureAuthenticated, switchRole } from '../src/netsuite/session';
 import { netsuite, PATHS } from '../src/config';
 
 const ROLE = process.env.NS_ROLE || '1004';
+const TIMEOUT_MS = Number(process.env.PROBE_TIMEOUT_MS) || 180_000;
 const argFiles = process.argv.slice(2).filter((p) => fs.existsSync(p));
 const argPath = process.argv[2] || '';
 const argSql = argFiles.length
@@ -261,10 +262,10 @@ async function main(): Promise<void> {
       console.log(`\n=== ${q.name} ===`);
       await paste(session.page, q.sql);
       const before = (await scrape(session.page)).stamp;
-      await run.click();
+      await run.click({ timeout: TIMEOUT_MS });
       const started = Date.now();
       let last = { rows: [] as string[][], stamp: '', error: undefined as string | undefined };
-      while (Date.now() - started < 180_000) {
+      while (Date.now() - started < TIMEOUT_MS) {
         last = await scrape(session.page);
         const running = await run.isDisabled().catch(() => false);
         if (last.error && !running && Date.now() - started > 800) break;

@@ -49,16 +49,15 @@ LEFT JOIN (
    AND tal.posting = 'T'
   INNER JOIN account a ON a.id = tal.account
   INNER JOIN location loc2 ON loc2.id = tl.location
-  LEFT JOIN (
-    SELECT lnk.nextdoc AS doc_id, MIN(s.id) AS so_id
-    FROM NextTransactionLineLink lnk
-    INNER JOIN transaction s ON s.id = lnk.previousdoc AND s.type = 'SalesOrd'
-    GROUP BY lnk.nextdoc
-  ) m ON m.doc_id = t.id
   WHERE ap.periodname = '{{period}}'
     AND (loc2.name = '60 - Distribution' OR loc2.name = '70 - Reconditioned')
     AND t.type <> 'ItemRcpt'
-    AND m.so_id IS NULL
+    AND NOT EXISTS (
+      SELECT 1
+      FROM NextTransactionLineLink lnk
+      INNER JOIN transaction s ON s.id = lnk.previousdoc AND s.type = 'SalesOrd'
+      WHERE lnk.nextdoc = t.id
+    )
     AND (
       a.acctnumber LIKE '4%'
       OR a.acctnumber LIKE '5%'
