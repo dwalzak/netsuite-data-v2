@@ -85,13 +85,10 @@ Fill in `.env`:
 ## IVS Monthly Margins (Income Statement tie-out)
 
 Finance matches location tabs to NetSuite **Income Statement by Location**
-(report `cr=754`). The two SuiteQL sources in [`queries/`](queries/README.md)
-keep job/SO rows, put **502900** back in COGS, and add a **No Project**
-month-only row per location. `{{period}}` is unchanged.
-
-```
-npm run apply-margin-query
-```
+(report `cr=754`). SuiteQL cannot `UNION` the No Project row onto the job/SO
+query. Use the four sources in [`queries/`](queries/README.md): job/SO with
+**502900** back in COGS, plus a No Project source per table. `{{period}}` is
+unchanged.
 
 ## Connecting Excel / Power BI
 

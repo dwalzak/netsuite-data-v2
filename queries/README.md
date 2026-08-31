@@ -1,18 +1,16 @@
 # IVS Monthly Margins ↔ Income Statement
 
-These **replace** the two SuiteQL sources already in Source Manager.
-`{{period}}` stays — the app fills it (e.g. `Aug 2026`).
+SuiteQL will not run the job/SO query `UNION ALL` the No Project row
+(`Invalid or unsupported search`). Use **four** sources. Same keys:
+`id, period_name`. `{{period}}` is unchanged.
 
 | File | Source | Table |
 | --- | --- | --- |
-| `ivs-project-margins.sql` | IVS - Project Margins | `dbo.IVSProjectMargins` |
-| `ivs-distribution-margins.sql` | Distribution / Recond | `dbo.IVSDistributionMargins` |
+| `ivs-project-margins.sql` | IVS - Project Margins (replace) | `dbo.IVSProjectMargins` |
+| `ivs-no-project-shops.sql` | IVS - No Project shops (new) | `dbo.IVSProjectMargins` |
+| `ivs-distribution-margins.sql` | Distribution (replace) | `dbo.IVSDistributionMargins` |
+| `ivs-no-project-distribution.sql` | IVS - No Project distribution (new) | `dbo.IVSDistributionMargins` |
 
-What changed vs the live queries:
-
-1. **502900** is no longer excluded. Shop WIP Labor Absorption is on the IS and in month COGS.
-2. **No Project** row per location (`NP-10` … `NP-70`): leftover 4xxxx / 5xxxx / GRNI at that location that is not on a job (shops) or not linked to a sales order (Dist/Recond). Month columns only; all-time is NULL.
-3. ItemRcpt is still out of COGS. GRNI `239000` fallback is unchanged.
-4. No `ORDER BY` — SuiteQL rejects `ORDER BY project_number` after `UNION ALL`.
-
-Optional `ivs-location-is-totals.sql` is a location P&L check against report `cr=754`.
+Job/SO queries are the live ones with every `acctnumber <> '502900'` removed.
+No Project rows use ids `-10` `-20` `-50` `-60` `-70`, month amounts only,
+all-time NULL. 502900 on a line with no job lands on No Project.

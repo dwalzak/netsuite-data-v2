@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Replace the live IVS margin SuiteQL sources with the queries/ files.
-
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -16,20 +14,22 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-const replacements = [
-  {
-    file: 'ivs-project-margins.sql',
-    match: (s) =>
-      /IVSProjectMargins/i.test(s.targetTable || '') || /project margins/i.test(s.name || ''),
-    label: 'project margins',
-  },
-  {
-    file: 'ivs-distribution-margins.sql',
-    match: (s) =>
-      /IVSDistributionMargins/i.test(s.targetTable || '') || /distribution/i.test(s.name || ''),
-    label: 'distribution margins',
-  },
-];
+function upsert(sources, spec) {
+  const idx = sources.findIndex((s) => spec.match(s));
+  const now = nowIso();
+  if (idx === -1) {
+    sources.push({ ...spec.source, createdAt: now, updatedAt: now, lastRun: null });
+    return 'inserted';
+  }
+  sources[idx] = {
+    ...sources[idx],
+    query: spec.source.query,
+    targetTable: spec.source.targetTable,
+    primaryKeys: spec.source.primaryKeys,
+    updatedAt: now,
+  };
+  return 'updated';
+}
 
 if (!fs.existsSync(registryPath)) {
   console.error(`No registry at ${registryPath}`);
@@ -37,30 +37,61 @@ if (!fs.existsSync(registryPath)) {
 }
 
 const reg = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
-if (!Array.isArray(reg.sources)) {
-  console.error('sources.json has no sources array');
-  process.exit(1);
-}
+if (!Array.isArray(reg.sources)) reg.sources = [];
 
-for (const spec of replacements) {
-  const hits = reg.sources.filter(spec.match);
-  if (hits.length === 0) {
-    console.log(`skip ${spec.label}: no matching source`);
-    continue;
-  }
-  const sql = loadSql(spec.file);
-  for (const s of hits) {
-    s.query = sql;
-    s.updatedAt = nowIso();
-    console.log(`updated ${s.name} -> ${s.targetTable} from ${spec.file}`);
-  }
-}
+const specs = [
+  {
+    match: (s) => /IVSProjectMargins/i.test(s.targetTable || '') && !/no project/i.test(s.name || ''),
+    source: {
+      id: 'src_ivs_project_margins',
+      name: 'IVS - Project Margins',
+      type: 'suiteql',
+      query: loadSql('ivs-project-margins.sql'),
+      targetTable: 'dbo.IVSProjectMargins',
+      primaryKeys: ['id', 'period_name'],
+      enabled: true,
+    },
+  },
+  {
+    match: (s) => /no project shops/i.test(s.name || ''),
+    source: {
+      id: 'src_ivs_np_shops',
+      name: 'IVS - No Project shops',
+      type: 'suiteql',
+      query: loadSql('ivs-no-project-shops.sql'),
+      targetTable: 'dbo.IVSProjectMargins',
+      primaryKeys: ['id', 'period_name'],
+      enabled: true,
+    },
+  },
+  {
+    match: (s) => /IVSDistributionMargins/i.test(s.targetTable || '') && !/no project/i.test(s.name || ''),
+    source: {
+      id: 'src_ivs_dist_margins',
+      name: 'IVS - Distribution Margins',
+      type: 'suiteql',
+      query: loadSql('ivs-distribution-margins.sql'),
+      targetTable: 'dbo.IVSDistributionMargins',
+      primaryKeys: ['id', 'period_name'],
+      enabled: true,
+    },
+  },
+  {
+    match: (s) => /no project distribution/i.test(s.name || ''),
+    source: {
+      id: 'src_ivs_np_dist',
+      name: 'IVS - No Project distribution',
+      type: 'suiteql',
+      query: loadSql('ivs-no-project-distribution.sql'),
+      targetTable: 'dbo.IVSDistributionMargins',
+      primaryKeys: ['id', 'period_name'],
+      enabled: true,
+    },
+  },
+];
 
-const leftover = (reg.sources || []).filter((s) => /no project/i.test(s.name || ''));
-if (leftover.length) {
-  console.log(
-    `Note: ${leftover.map((s) => s.name).join(', ')} still exist. The No Project row is now inside the main queries; you can turn those extra sources off.`,
-  );
+for (const spec of specs) {
+  console.log(`${upsert(reg.sources, spec)}: ${spec.source.name}`);
 }
 
 fs.writeFileSync(registryPath, JSON.stringify(reg, null, 2));
