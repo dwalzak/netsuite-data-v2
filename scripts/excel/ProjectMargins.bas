@@ -119,6 +119,9 @@ Public Sub SortByActiveColumn()
     If ws.AutoFilterMode Then ws.AutoFilterMode = False
     ws.Range(ws.Cells(HEADER_ROW, 1), ws.Cells(last, LAST_COL)).Sort _
         Key1:=ws.Cells(HEADER_ROW, col), Order1:=order, Header:=xlYes
+    PinNoProjectLast ws, last
+    FormatProjects ws.Range("A" & FIRST_DATA_ROW & ":A" & last)
+    StyleNoProjectRow ws, last
     RestoreFilter ws, last
     ApplyLocationProtection ws
     RestoreWorkbookProtect
@@ -597,7 +600,8 @@ Private Function FillSheet(ByVal ws As Worksheet, ByVal locName As String, ByVal
         " FROM " & MarginTable(locName) & _
         " WHERE period_name = " & SqlText(period) & _
         " AND location_name = " & SqlText(locName) & _
-        " ORDER BY project_number"
+        " ORDER BY CASE WHEN project_number = 'No Project' THEN 1 ELSE 0 END," & _
+        " project_number"
 
     Dim rs As Object
     Set rs = CreateObject("ADODB.Recordset")
@@ -626,8 +630,47 @@ Private Function FillSheet(ByVal ws As Worksheet, ByVal locName As String, ByVal
     TrimBelow ws, last
     ApplyDataBorders ws, last
     ApplyLocationFont ws
+    StyleNoProjectRow ws, last
     RestoreFilter ws, last
 End Function
+
+Private Function IsNoProject(ByVal v As Variant) As Boolean
+    If IsEmpty(v) Or IsNull(v) Then Exit Function
+    IsNoProject = (StrComp(Trim$(CStr(v)), "No Project", vbTextCompare) = 0)
+End Function
+
+' No Project is a period plug, not a job. Keep it as the last data row.
+Private Sub PinNoProjectLast(ByVal ws As Worksheet, ByVal last As Long)
+    Dim r As Long
+    Dim npRow As Long
+    If last <= FIRST_DATA_ROW Then Exit Sub
+    npRow = 0
+    For r = FIRST_DATA_ROW To last
+        If IsNoProject(ws.Cells(r, COL_PROJECT).Value) Then
+            npRow = r
+            Exit For
+        End If
+    Next r
+    If npRow = 0 Or npRow = last Then Exit Sub
+    Dim vals As Variant
+    Dim below As Variant
+    vals = ws.Range(ws.Cells(npRow, 1), ws.Cells(npRow, LAST_COL)).Value
+    below = ws.Range(ws.Cells(npRow + 1, 1), ws.Cells(last, LAST_COL)).Value
+    ws.Range(ws.Cells(npRow, 1), ws.Cells(last - 1, LAST_COL)).Value = below
+    ws.Range(ws.Cells(last, 1), ws.Cells(last, LAST_COL)).Value = vals
+End Sub
+
+' Bold only. Fills stay alone so the GP% conditional colors still apply.
+Private Sub StyleNoProjectRow(ByVal ws As Worksheet, ByVal last As Long)
+    Dim r As Long
+    If last < FIRST_DATA_ROW Then Exit Sub
+    ws.Range(ws.Cells(FIRST_DATA_ROW, 1), ws.Cells(last, LAST_COL)).Font.Bold = False
+    For r = FIRST_DATA_ROW To last
+        If IsNoProject(ws.Cells(r, COL_PROJECT).Value) Then
+            ws.Range(ws.Cells(r, 1), ws.Cells(r, LAST_COL)).Font.Bold = True
+        End If
+    Next r
+End Sub
 
 ' Number formats only. Does not change fonts, fills, or borders.
 Public Sub ApplyMoneyFormatsAll()
@@ -1008,7 +1051,8 @@ Private Sub SaveNote(ByVal ws As Worksheet, ByVal row As Long)
     If cn Is Nothing Then Exit Sub
     cn.Execute "UPDATE " & MarginTable(LocationForSheet(ws.Name)) & " SET notes = " & SqlText(note) & _
         " WHERE project_number = " & SqlText(project) & _
-        " AND period_name = " & SqlText(period)
+        " AND period_name = " & SqlText(period) & _
+        " AND location_name = " & SqlText(LocationForSheet(ws.Name))
     cn.Close
     Exit Sub
 Fail:
