@@ -85,14 +85,12 @@ Fill in `.env`:
 ## IVS Monthly Margins (Income Statement tie-out)
 
 Finance matches location tabs to NetSuite **Income Statement by Location**
-(report `cr=754`). Each location tab needs a **No Project** month-only row for
-revenue/COGS that never hit a job or SO, and **502900 WIP Labor Absorption**
-stays in COGS.
-
-Queries and apply steps: [`queries/README.md`](queries/README.md).
+(report `cr=754`). The two SuiteQL sources in [`queries/`](queries/README.md)
+keep job/SO rows, put **502900** back in COGS, and add a **No Project**
+month-only row per location. `{{period}}` is unchanged.
 
 ```
-npm run apply-margin-query -- --period "Aug 2026"
+npm run apply-margin-query
 ```
 
 ## Connecting Excel / Power BI
