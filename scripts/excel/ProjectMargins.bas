@@ -34,7 +34,8 @@ Private Const COL_PERIOD As Long = 15
 Private Const COL_NOTES As Long = 16
 Private Const COL_INTERNAL As Long = 17
 Private Const COL_SO As Long = 18
-Private Const LAST_COL As Long = 18
+Private Const COL_SPLIT As Long = 19
+Private Const LAST_COL As Long = 19
 Private Const PERIOD_CELL As String = "B1"
 Private Const YEAR_CELL As String = "B5"
 Private Const MONTH_CELL As String = "D5"
@@ -596,10 +597,11 @@ Private Function FillSheet(ByVal ws As Worksheet, ByVal locName As String, ByVal
         " TRY_CONVERT(float, revenue), TRY_CONVERT(float, cost)," & _
         " TRY_CONVERT(float, margin), TRY_CONVERT(float, gp_pct)," & _
         " status, TRY_CONVERT(date, closed_date), customer_name, salesrep," & _
-        " location_name, period_name, notes, id, so_number" & _
+        " location_name, period_name, notes, id, so_number, split" & _
         " FROM " & MarginTable(locName) & _
         " WHERE period_name = " & SqlText(period) & _
         " AND location_name = " & SqlText(locName) & _
+        " AND (TRY_CONVERT(float, month_revenue) <> 0 OR TRY_CONVERT(float, month_cost) <> 0)" & _
         " ORDER BY CASE WHEN project_number = 'No Project' THEN 1 ELSE 0 END," & _
         " project_number"
 
@@ -725,7 +727,7 @@ End Sub
 Private Sub RestoreFilter(ByVal ws As Worksheet, ByVal last As Long)
     If last < HEADER_ROW Then last = HEADER_ROW
     If ws.AutoFilterMode Then ws.AutoFilterMode = False
-    ws.Range("A" & HEADER_ROW & ":R" & last).AutoFilter
+    ws.Range("A" & HEADER_ROW & ":S" & last).AutoFilter
 End Sub
 
 ' Values only. Do not Clear / UnMerge / restomp fonts, fills, or number formats.
@@ -758,6 +760,7 @@ Private Sub WriteHeaders(ByVal ws As Worksheet, ByVal period As String, ByVal n 
     ws.Cells(HEADER_ROW, 16).Value = "Notes"
     ws.Cells(HEADER_ROW, 17).Value = "Internal ID"
     ws.Cells(HEADER_ROW, 18).Value = "Sales Order"
+    ws.Cells(HEADER_ROW, 19).Value = "Split"
     WriteMonthSummary ws, n
     EnsureGpPctCf ws
 End Sub
@@ -1381,6 +1384,7 @@ Private Sub FitLocationColumns(ByVal ws As Worksheet)
     EnsureMinWidth ws, "P", 40
     EnsureMinWidth ws, "Q", 12
     EnsureMinWidth ws, "R", 14
+    EnsureMinWidth ws, "S", 8
 End Sub
 
 Private Sub EnsureMinWidth(ByVal ws As Worksheet, ByVal cols As String, ByVal minW As Double)
@@ -1438,6 +1442,7 @@ Private Sub ApplyLocationProtection(ByVal ws As Worksheet)
     ws.Cells(HEADER_ROW, 8).Value = "GP$"
     ws.Cells(HEADER_ROW, 9).Value = "GP%"
     ws.Cells(HEADER_ROW, 18).Value = "Sales Order"
+    ws.Cells(HEADER_ROW, 19).Value = "Split"
     ws.Cells.Locked = True
     last = DataLastRow(ws)
     If last < FIRST_DATA_ROW Then last = FIRST_DATA_ROW

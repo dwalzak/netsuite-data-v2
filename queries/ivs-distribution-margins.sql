@@ -39,7 +39,8 @@ SELECT
   CASE
     WHEN x.month_revenue = 0 THEN 0
     ELSE (x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END) / x.month_revenue
-  END AS gp_pct
+  END AS gp_pct,
+  NULL AS split
 FROM (
   SELECT
     m.so_id,

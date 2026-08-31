@@ -30,7 +30,8 @@ SELECT
   NULL AS cost,
   NULL AS revenue,
   NULL AS margin,
-  NULL AS gp_pct
+  NULL AS gp_pct,
+  NULL AS split
 FROM location loc
 LEFT JOIN (
   SELECT

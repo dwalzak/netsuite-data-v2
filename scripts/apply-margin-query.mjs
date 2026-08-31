@@ -29,7 +29,8 @@ function genId() {
   return 'src_' + randomUUID().replace(/-/g, '').slice(0, 10);
 }
 
-const marginKeys = ['id', 'period_name'];
+// A job/SO can have one row per location per period, so location_name is part of the key.
+const marginKeys = ['id', 'period_name', 'location_name'];
 
 const specs = [
   {
