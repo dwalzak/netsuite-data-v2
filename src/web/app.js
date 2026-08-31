@@ -46,12 +46,16 @@ async function loadSources() {
       ? (s.query || '').replace(/\s+/g, ' ').trim().slice(0, 70)
       : (s.netsuiteId || '');
     const sourceText = `${typeLabels[s.type] || s.type}: ${detail}`;
+    const tables = [s.targetTable, ...(s.extraQueries || []).map((q) => q.targetTable)]
+      .filter(Boolean)
+      .map((t) => `<code>${esc(t)}</code>`)
+      .join('<br>');
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><span class="pill ${s.enabled ? 'on' : 'off'}">${s.enabled ? 'on' : 'off'}</span></td>
-      <td>${esc(s.name)}</td>
+      <td>${esc(s.name)}${s.period ? ` <span class="muted">${esc(s.period)}</span>` : ''}</td>
       <td>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(sourceText)}">${esc(sourceText)}${s.type === 'suiteql' && (s.query || '').length > 70 ? '…' : ''}</a>` : esc(sourceText)}</td>
-      <td><code>${esc(s.targetTable)}</code></td>
+      <td>${tables}</td>
       <td>${esc(keys) || '<span class="muted">—</span>'}</td>
       <td>${esc(s.schedule || '') || '<span class="muted">—</span>'}</td>
       <td>${lastRunCell(s)}</td>
@@ -92,6 +96,35 @@ async function pollStatus() {
   }
 }
 
+function extraQueryBlock(eq) {
+  const div = document.createElement('div');
+  div.className = 'extra-query';
+  div.style.cssText = 'border: 1px solid #d5d5d5; border-radius: 6px; padding: 0.6rem; margin: 0.5rem 0;';
+  div.innerHTML = `
+    <label>SuiteQL query</label>
+    <textarea class="eq-query" rows="6" spellcheck="false" style="font-family: monospace; font-size: 0.85rem; width: 100%;"></textarea>
+    <div class="row">
+      <div><label>Target SQL table</label><input type="text" class="eq-table" placeholder="dbo.IVSProjectMargins" /></div>
+      <div><label>Primary key column(s)</label><input type="text" class="eq-keys" placeholder="id, period_name" /></div>
+    </div>
+    <button type="button" class="eq-remove" style="margin-top: 0.4rem;">Remove query</button>`;
+  div.querySelector('.eq-query').value = eq?.query || '';
+  div.querySelector('.eq-table').value = eq?.targetTable || '';
+  div.querySelector('.eq-keys').value = (eq?.primaryKeys || []).join(', ');
+  div.querySelector('.eq-remove').onclick = () => div.remove();
+  return div;
+}
+
+function readExtraQueries() {
+  return [...document.querySelectorAll('#f-extras .extra-query')]
+    .map((div) => ({
+      query: div.querySelector('.eq-query').value.trim(),
+      targetTable: div.querySelector('.eq-table').value.trim(),
+      primaryKeys: div.querySelector('.eq-keys').value.split(',').map((k) => k.trim()).filter(Boolean),
+    }))
+    .filter((q) => q.query !== '' || q.targetTable !== '');
+}
+
 function openForm(source) {
   $('form-error').textContent = '';
   $('f-key-check-result').textContent = '';
@@ -103,6 +136,10 @@ function openForm(source) {
   $('f-netsuiteId').value = source?.netsuiteId || '';
   $('f-scriptId').value = source?.scriptId || '';
   $('f-deployId').value = source?.deployId || '';
+  $('f-period').value = source?.period || '';
+  const extras = $('f-extras');
+  extras.innerHTML = '';
+  for (const eq of source?.extraQueries || []) extras.appendChild(extraQueryBlock(eq));
   syncSourceFields();
   $('f-url-wrap').hidden = !source?.url;
   $('f-url').href = source?.url || '#';
@@ -136,6 +173,8 @@ function openForm(source) {
 function syncSourceFields() {
   const suiteql = $('f-type').value === 'suiteql';
   $('f-query-wrap').hidden = !suiteql;
+  $('f-period-wrap').hidden = !suiteql;
+  $('f-extra-wrap').hidden = !suiteql;
   $('f-netsuiteId-wrap').hidden = suiteql;
   $('f-query').required = suiteql;
   $('f-netsuiteId').required = !suiteql;
@@ -173,6 +212,8 @@ function readForm() {
     scriptId: type === 'suiteql' ? ($('f-scriptId').value.trim() || null) : null,
     deployId: type === 'suiteql' ? ($('f-deployId').value.trim() || null) : null,
     roleId: $('f-roleId').value.trim() || null,
+    period: type === 'suiteql' ? ($('f-period').value.trim() || null) : null,
+    extraQueries: type === 'suiteql' ? readExtraQueries() : [],
     targetTable: $('f-targetTable').value.trim(),
     primaryKeys: keys,
     enabled: $('f-enabled').checked,
@@ -327,6 +368,7 @@ $('f-key-check').onclick = async () => {
 $('rows').onclick = onRowClick;
 $('f-type').onchange = syncSourceFields;
 $('f-primaryKeys').oninput = syncSkipNullKeys;
+$('f-add-extra').onclick = () => $('f-extras').appendChild(extraQueryBlock(null));
 
 // ── Settings ──────────────────────────────────────────────────────────────
 const settingsDialog = $('settings-dialog');

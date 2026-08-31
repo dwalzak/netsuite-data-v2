@@ -22,6 +22,14 @@ export const LastRunSchema = z
   .nullable()
   .optional();
 
+/** An additional SuiteQL statement run in the same session, loading its own table. */
+export const ExtraQuerySchema = z.object({
+  query: z.string().min(1),
+  targetTable: z.string().min(1),
+  primaryKeys: z.array(z.string().min(1)).default([]),
+});
+export type ExtraQuery = z.infer<typeof ExtraQuerySchema>;
+
 function validateSource(
   source: { type: SourceType; query?: string; netsuiteId?: string },
   ctx: z.RefinementCtx,
@@ -48,6 +56,10 @@ const SourceFields = {
   stripSubtotal: z.boolean().default(false),
   skipNullKeys: z.boolean().default(false),
   roleId: z.string().nullable().optional(),
+  /** Replaces {{period}} in every SuiteQL query of this source (e.g. "Aug 2026"). */
+  period: z.string().nullable().optional(),
+  /** More SuiteQL queries run by the same source, each into its own table. */
+  extraQueries: z.array(ExtraQuerySchema).default([]),
 };
 
 export const SourceSchema = z

@@ -43,6 +43,34 @@ export async function cancelRun(): Promise<boolean> {
   return true;
 }
 
+/** Fill {{period}} in a SuiteQL statement from the source's period field. */
+function applyPeriod(query: string, period: string | null | undefined, name: string): string {
+  if (!query.includes('{{period}}')) return query;
+  if (!period) {
+    throw new Error(`${name}: the query uses {{period}} but the source has no Period set.`);
+  }
+  return query.split('{{period}}').join(period.replace(/'/g, "''"));
+}
+
+interface QueryJob {
+  query?: string;
+  targetTable: string;
+  primaryKeys: string[];
+}
+
+/** The main query plus any extra queries, each paired with its own target table. */
+function queryJobs(source: Source): QueryJob[] {
+  const jobs: QueryJob[] = [
+    { query: source.query, targetTable: source.targetTable, primaryKeys: source.primaryKeys },
+  ];
+  if (source.type === 'suiteql') {
+    for (const eq of source.extraQueries ?? []) {
+      jobs.push({ query: eq.query, targetTable: eq.targetTable, primaryKeys: eq.primaryKeys ?? [] });
+    }
+  }
+  return jobs;
+}
+
 /**
  * Run a set of sources end to end: open one authenticated browser session, then for
  * each source extract a CSV and load it into SQL. `ids` omitted = all enabled sources.
@@ -83,8 +111,36 @@ export async function runSources(
           await switchRole(session.page, source.roleId);
           activeRoleId = source.roleId;
         }
-        const ex = await extract(session.page, source);
-        if (ex.rowCount === 0) {
+        const jobs = queryJobs(source);
+        let rowsTotal = 0;
+        let insertedTotal = 0;
+        let updatedTotal = 0;
+        const parts: string[] = [];
+        for (const job of jobs) {
+          const runSource: Source = {
+            ...source,
+            query: job.query ? applyPeriod(job.query, source.period, source.name) : job.query,
+            targetTable: job.targetTable,
+            primaryKeys: job.primaryKeys,
+          };
+          const ex = await extract(session.page, runSource);
+          if (ex.rowCount === 0) {
+            parts.push(`${job.targetTable}: 0 rows - left unchanged`);
+            continue;
+          }
+          logLine(`[${source.name}] extracted ${ex.rowCount} rows; loading into ${job.targetTable}`);
+          const load = await loadCsvToSql(ex.filePath, runSource, { recreate: opts.recreate });
+          rowsTotal += ex.rowCount;
+          insertedTotal += load.inserted;
+          updatedTotal += load.updated;
+          const modeText =
+            load.mode === 'merge'
+              ? `MERGE (upsert on ${job.primaryKeys.join(', ') || 'key'})`
+              : 'REPLACE (full reload)';
+          const dupNote = load.duplicates > 0 ? ` (collapsed ${load.duplicates} duplicate-key rows)` : '';
+          parts.push(`${job.targetTable}: ${modeText} - inserted ${load.inserted}, updated ${load.updated}${dupNote}`);
+        }
+        if (rowsTotal === 0) {
           const emptyMsg =
             'Empty export: NetSuite returned 0 rows. SQL table left unchanged — check the dataset/search criteria and filters in NetSuite.';
           setLastRun(source.id, {
@@ -98,24 +154,17 @@ export async function runSources(
           outcomes.push({ source, ok: false, error: emptyMsg });
           continue;
         }
-        logLine(`[${source.name}] extracted ${ex.rowCount} rows; loading into ${source.targetTable}`);
-        const load = await loadCsvToSql(ex.filePath, source, { recreate: opts.recreate });
-        const modeText =
-          load.mode === 'merge'
-            ? `MERGE (upsert on ${source.primaryKeys.join(', ') || 'key'})`
-            : 'REPLACE (full reload)';
-        const dupNote = load.duplicates > 0 ? ` (collapsed ${load.duplicates} duplicate-key rows)` : '';
-        const summary = `${modeText} - inserted ${load.inserted}, updated ${load.updated}${dupNote}`;
+        const summary = parts.join(' | ');
         const secs = Math.round((Date.now() - started) / 1000);
         setLastRun(source.id, {
           at: new Date().toISOString(),
           status: 'success',
-          rowCount: ex.rowCount,
+          rowCount: rowsTotal,
           durationMs: Date.now() - started,
           message: summary,
         });
         logLine(`[${source.name}] ${summary} (${secs}s)`);
-        outcomes.push({ source, ok: true, rowCount: ex.rowCount, inserted: load.inserted, updated: load.updated });
+        outcomes.push({ source, ok: true, rowCount: rowsTotal, inserted: insertedTotal, updated: updatedTotal });
       } catch (err) {
         const message = _cancelled
           ? 'Cancelled'

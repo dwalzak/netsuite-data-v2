@@ -66,6 +66,8 @@ export function addSource(input: SourceInput): Source {
     stripSubtotal: data.stripSubtotal ?? false,
     skipNullKeys: data.skipNullKeys ?? false,
     roleId: data.roleId ?? null,
+    period: data.period ?? null,
+    extraQueries: data.extraQueries ?? [],
     createdAt: now,
     updatedAt: now,
     lastRun: null,
