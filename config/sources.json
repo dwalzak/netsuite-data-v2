@@ -19,7 +19,7 @@
       "notes": "Jobs + No Project row. 502900 stays in COGS so tabs tie to IS by location (cr=754).",
       "stripSubtotal": false,
       "skipNullKeys": false,
-      "roleId": "1581",
+      "roleId": "1004",
       "period": "Aug 2026",
       "extraQueries": [
         {
@@ -32,7 +32,7 @@
         }
       ],
       "createdAt": "2026-08-31T15:49:33.271Z",
-      "updatedAt": "2026-08-31T15:49:33.271Z",
+      "updatedAt": "2026-08-31T15:56:19.750Z",
       "lastRun": null
     },
     {
@@ -54,7 +54,7 @@
       "notes": "Sales orders + No Project row for 60/70.",
       "stripSubtotal": false,
       "skipNullKeys": false,
-      "roleId": "1581",
+      "roleId": "1004",
       "period": "Aug 2026",
       "extraQueries": [
         {
@@ -67,7 +67,7 @@
         }
       ],
       "createdAt": "2026-08-31T15:49:33.274Z",
-      "updatedAt": "2026-08-31T15:49:33.274Z",
+      "updatedAt": "2026-08-31T15:56:19.752Z",
       "lastRun": null
     },
     {
@@ -89,11 +89,11 @@
       "notes": "Income/COGS/GP per location, same accounts as report 754. Compare to SUM(month_*) on the margin tables.",
       "stripSubtotal": false,
       "skipNullKeys": false,
-      "roleId": "1581",
+      "roleId": "1004",
       "period": "Aug 2026",
       "extraQueries": [],
       "createdAt": "2026-08-31T15:49:33.274Z",
-      "updatedAt": "2026-08-31T15:49:33.274Z",
+      "updatedAt": "2026-08-31T15:56:19.752Z",
       "lastRun": null
     }
   ]

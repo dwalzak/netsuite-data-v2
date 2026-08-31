@@ -47,7 +47,7 @@ const specs = [
       notes: 'Jobs + No Project row. 502900 stays in COGS so tabs tie to IS by location (cr=754).',
       stripSubtotal: false,
       skipNullKeys: false,
-      roleId: '1581',
+      roleId: '1004',
       period,
       extraQueries: [
         {
@@ -76,7 +76,7 @@ const specs = [
       notes: 'Sales orders + No Project row for 60/70.',
       stripSubtotal: false,
       skipNullKeys: false,
-      roleId: '1581',
+      roleId: '1004',
       period,
       extraQueries: [
         {
@@ -104,7 +104,7 @@ const specs = [
       notes: 'Income/COGS/GP per location, same accounts as report 754. Compare to SUM(month_*) on the margin tables.',
       stripSubtotal: false,
       skipNullKeys: false,
-      roleId: '1581',
+      roleId: '1004',
       period,
       extraQueries: [],
     },
