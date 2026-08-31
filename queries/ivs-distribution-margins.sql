@@ -161,5 +161,3 @@ WHERE loc.name IN (
   '60 - Distribution',
   '70 - Reconditioned'
 )
-
-ORDER BY project_number

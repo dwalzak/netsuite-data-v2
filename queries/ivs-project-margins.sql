@@ -251,5 +251,3 @@ WHERE loc.name IN (
   '20 - Cleveland Service',
   '50 - Mobile Service'
 )
-
-ORDER BY project_number
