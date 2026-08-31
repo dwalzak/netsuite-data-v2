@@ -152,6 +152,7 @@
         <div id="f-query-wrap">
           <label for="f-query">SuiteQL query</label>
           <textarea id="f-query" rows="8" spellcheck="false" placeholder="SELECT id, tranid, trandate FROM transaction WHERE type = 'SalesOrd'" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+          <div class="hint">IVS Monthly Margins leftover (No Project + 502900) lives in <code>queries/ivs-no-project-*.sql</code>. Run <code>npm run apply-margin-query</code> to add those sources without replacing the job/SO query.</div>
           <div class="hint">Paste or write the SELECT statement. Test it first in NetSuite's SuiteQL Query Tool, then paste it here.</div>
           <details>
             <summary style="cursor: pointer; margin: 0.4rem 0;">Advanced: override Script/Deploy ID for this query</summary>

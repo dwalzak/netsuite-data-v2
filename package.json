@@ -12,6 +12,7 @@
     "list": "tsx src/cli.ts list",
     "inspect": "tsx src/cli.ts inspect",
     "load-file": "tsx src/cli.ts load-file",
+    "apply-margin-query": "node scripts/apply-margin-query.mjs",
     "serve": "tsx src/serve.ts",
     "dev": "tsx watch src/serve.ts",
     "typecheck": "tsc --noEmit",

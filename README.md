@@ -82,6 +82,19 @@ Fill in `.env`:
   timestamp is stamped on every row. If a later export has **new** columns, they're added automatically.
 - Column names are sanitised to safe SQL identifiers (spaces/punctuation → `_`).
 
+## IVS Monthly Margins (Income Statement tie-out)
+
+Finance matches location tabs to NetSuite **Income Statement by Location**
+(report `cr=754`). Each location tab needs a **No Project** month-only row for
+revenue/COGS that never hit a job or SO, and **502900 WIP Labor Absorption**
+stays in COGS.
+
+Queries and apply steps: [`queries/README.md`](queries/README.md).
+
+```
+npm run apply-margin-query -- --period "Aug 2026"
+```
+
 ## Connecting Excel / Power BI
 
 Point them at the SQL tables (SQL is the hub):
