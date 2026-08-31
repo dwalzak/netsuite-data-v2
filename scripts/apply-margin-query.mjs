@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Upsert the IVS margin sources (with their No Project extra queries) into
-// config/sources.json. Point NSDATA_HOME at the app's data folder to hit a
-// live install; default is the repo checkout.
+// Upsert the IVS margin sources into config/sources.json:
+// one "IVS - Monthly Margins" source runs all four queries in one click,
+// plus the IS-by-location check source. Point NSDATA_HOME at an installed
+// app's data folder to hit a live registry; default is the repo checkout.
 //
 //   npm run apply-margin-query -- --period "Aug 2026"
 
@@ -28,23 +29,27 @@ function genId() {
   return 'src_' + randomUUID().replace(/-/g, '').slice(0, 10);
 }
 
+const marginKeys = ['id', 'period_name'];
+
 const specs = [
   {
     match: (s) =>
-      /IVSProjectMargins/i.test(s.targetTable || '') && !/check|totals/i.test(s.name || ''),
+      /monthly margins/i.test(s.name || '') ||
+      (/IVSProjectMargins/i.test(s.targetTable || '') && !/no project|check|totals/i.test(s.name || '')),
     source: {
-      name: 'IVS - Project Margins',
+      name: 'IVS - Monthly Margins',
       type: 'suiteql',
       query: loadSql('ivs-project-margins.sql'),
       netsuiteId: '',
       scriptId: null,
       deployId: null,
       targetTable: 'dbo.IVSProjectMargins',
-      primaryKeys: ['id', 'period_name'],
+      primaryKeys: marginKeys,
       enabled: true,
       schedule: null,
       incremental: null,
-      notes: 'Jobs + No Project row. 502900 stays in COGS so tabs tie to IS by location (cr=754).',
+      notes:
+        'One run: jobs, No Project shops, sales orders, No Project 60/70. 502900 stays in COGS so tabs tie to IS by location (cr=754).',
       stripSubtotal: false,
       skipNullKeys: false,
       roleId: '1004',
@@ -53,36 +58,17 @@ const specs = [
         {
           query: loadSql('ivs-no-project-shops.sql'),
           targetTable: 'dbo.IVSProjectMargins',
-          primaryKeys: ['id', 'period_name'],
+          primaryKeys: marginKeys,
         },
-      ],
-    },
-  },
-  {
-    match: (s) =>
-      /IVSDistributionMargins/i.test(s.targetTable || '') && !/check|totals/i.test(s.name || ''),
-    source: {
-      name: 'IVS - Distribution Margins',
-      type: 'suiteql',
-      query: loadSql('ivs-distribution-margins.sql'),
-      netsuiteId: '',
-      scriptId: null,
-      deployId: null,
-      targetTable: 'dbo.IVSDistributionMargins',
-      primaryKeys: ['id', 'period_name'],
-      enabled: true,
-      schedule: null,
-      incremental: null,
-      notes: 'Sales orders + No Project row for 60/70.',
-      stripSubtotal: false,
-      skipNullKeys: false,
-      roleId: '1004',
-      period,
-      extraQueries: [
+        {
+          query: loadSql('ivs-distribution-margins.sql'),
+          targetTable: 'dbo.IVSDistributionMargins',
+          primaryKeys: marginKeys,
+        },
         {
           query: loadSql('ivs-no-project-distribution.sql'),
           targetTable: 'dbo.IVSDistributionMargins',
-          primaryKeys: ['id', 'period_name'],
+          primaryKeys: marginKeys,
         },
       ],
     },
@@ -101,7 +87,8 @@ const specs = [
       enabled: true,
       schedule: null,
       incremental: null,
-      notes: 'Income/COGS/GP per location, same accounts as report 754. Compare to SUM(month_*) on the margin tables.',
+      notes:
+        'Income/COGS/GP per location, same accounts as report 754. Compare to SUM(month_*) on the margin tables.',
       stripSubtotal: false,
       skipNullKeys: false,
       roleId: '1004',
@@ -135,6 +122,17 @@ for (const spec of specs) {
     };
     console.log(`updated: ${reg.sources[idx].name} (${period})`);
   }
+}
+
+// The SO/No Project queries now live inside Monthly Margins; a standalone
+// distribution source would double-run them.
+const redundant = reg.sources.filter(
+  (s) =>
+    /IVSDistributionMargins/i.test(s.targetTable || '') &&
+    !/monthly margins|check|totals/i.test(s.name || ''),
+);
+for (const s of redundant) {
+  console.log(`note: "${s.name}" is now redundant (its queries run inside IVS - Monthly Margins). Disable or delete it.`);
 }
 
 fs.writeFileSync(registryPath, JSON.stringify(reg, null, 2));
