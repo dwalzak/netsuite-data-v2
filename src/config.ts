@@ -188,7 +188,7 @@ export const netsuite = {
   get password(): string {
     return effectiveSettings().netsuite.password;
   },
-  /** Optional Playwright browser channel, e.g. "msedge". Empty = bundled Chromium. */
+  /** Playwright browser channel. Packaged app defaults to "chrome". Empty = bundled Chromium. */
   get browserChannel(): string {
     return effectiveSettings().netsuite.browserChannel;
   },

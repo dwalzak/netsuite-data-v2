@@ -388,12 +388,14 @@ async function mergeInto(
       ) d
       WHERE d.__rn = 1
     )`;
-  const updateSet = colNames
+  // Excel owns notes. SuiteQL extract must never write that column on update or insert.
+  const fromExtract = colNames.filter((c) => c.toLowerCase() !== 'notes');
+  const updateSet = fromExtract
     .map((c) => `T.${qid(c)} = ${srcExpr(c, types)}`)
     .concat(`T.${qid(LOADED_AT)} = SYSUTCDATETIME()`)
     .join(',\n    ');
-  const insertCols = colNames.concat(LOADED_AT).map(qid).join(', ');
-  const insertVals = colNames.map((c) => srcExpr(c, types)).concat('SYSUTCDATETIME()').join(', ');
+  const insertCols = fromExtract.concat(LOADED_AT).map(qid).join(', ');
+  const insertVals = fromExtract.map((c) => srcExpr(c, types)).concat('SYSUTCDATETIME()').join(', ');
   const text = `
 DECLARE @acts TABLE(act NVARCHAR(10));
 MERGE ${qual(schema, table)} WITH (HOLDLOCK) AS T

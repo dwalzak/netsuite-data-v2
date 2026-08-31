@@ -4,7 +4,7 @@ import express from 'express';
 import { PATHS, webServer, effectiveSettings, saveSettings } from './config';
 import { listSources, getSource, addSource, updateSource, removeSource, markInterruptedRuns } from './registry';
 import { SourceInputSchema, SourceUpdateSchema } from './types';
-import { runOne, runSources, isRunning, isLoggingIn, setLoggingIn, cancelRun } from './pipeline';
+import { runOne, runSources, isRunning, isLoggingIn, isCancelling, setLoggingIn, cancelRun } from './pipeline';
 import { reloadSchedules } from './scheduler';
 import { getLogs, logLine } from './logger';
 import { sourceUrl } from './netsuite/extract';
@@ -78,7 +78,7 @@ export function createApp() {
       res.status(409).json({ error: 'Busy: a run or login is already in progress' });
       return;
     }
-    runOne(s.id, { headless: true }).catch(() => {});
+    runOne(s.id).catch(() => {});
     res.status(202).json({ started: true });
   });
 
@@ -106,7 +106,7 @@ export function createApp() {
       res.status(409).json({ error: 'Busy: a run or login is already in progress' });
       return;
     }
-    runSources(undefined, { headless: true }).catch(() => {});
+    runSources().catch(() => {});
     res.status(202).json({ started: true });
   });
 
@@ -116,7 +116,7 @@ export function createApp() {
   });
 
   app.get('/api/status', (_req, res) => {
-    res.json({ running: isRunning(), loggingIn: isLoggingIn() });
+    res.json({ running: isRunning(), loggingIn: isLoggingIn(), cancelling: isCancelling() });
   });
 
   app.post('/api/login', (_req, res) => {

@@ -23,12 +23,25 @@ export const LastRunSchema = z
   .optional();
 
 function validateSource(
-  source: { type: SourceType; query?: string; netsuiteId?: string },
+  source: {
+    type: SourceType;
+    query?: string;
+    netsuiteId?: string;
+    extraQuery?: string;
+    extraTargetTable?: string;
+  },
   ctx: z.RefinementCtx,
 ): void {
   const field = source.type === 'suiteql' ? 'query' : 'netsuiteId';
   if (!source[field]?.trim()) {
     ctx.addIssue({ code: 'custom', path: [field], message: `${field} is required for ${source.type}` });
+  }
+  if (source.type === 'suiteql' && source.extraQuery?.trim() && !source.extraTargetTable?.trim()) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['extraTargetTable'],
+      message: 'Second SuiteQL query needs a target table.',
+    });
   }
 }
 
@@ -36,6 +49,10 @@ const SourceFields = {
   name: z.string().min(1),
   type: SourceTypeSchema.default('suiteql'),
   query: z.string().optional(),
+  extraQuery: z.string().optional(),
+  extraTargetTable: z.string().optional(),
+  extraPrimaryKeys: z.array(z.string().min(1)).optional(),
+  period: z.string().optional(),
   netsuiteId: z.string().optional(),
   scriptId: z.string().nullable().optional(),
   deployId: z.string().nullable().optional(),

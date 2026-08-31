@@ -1,14 +1,20 @@
 param(
-    [string]$ReleaseDir = "release"
+    [string]$ReleaseDir = "release",
+    [string]$InstallerName = ""
 )
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "Looking for unsigned installer in $ReleaseDir..."
+Write-Host "Looking for installer in $ReleaseDir..."
 
-$installer = Get-ChildItem -Path $ReleaseDir -Filter "*.exe" | 
-    Where-Object { $_.Name -notmatch "uninstaller" } | 
-    Select-Object -First 1
+if ($InstallerName) {
+    $installer = Get-Item -Path (Join-Path $ReleaseDir $InstallerName)
+} else {
+    $installer = Get-ChildItem -Path $ReleaseDir -Filter "*.exe" |
+        Where-Object { $_.Name -notmatch "uninstaller" } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+}
 
 if (-not $installer) {
     Write-Warning "No installer found in $ReleaseDir"

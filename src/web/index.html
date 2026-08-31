@@ -150,9 +150,22 @@
           </select>
         </div>
         <div id="f-query-wrap">
+          <div>
+            <label for="f-period">Period</label>
+            <input type="text" id="f-period" placeholder="e.g. Aug 2026" />
+            <div class="hint">Replaces <code>{{period}}</code> in the query in every spot. SuiteQL cannot DECLARE a variable. Example: <code>Aug 2026</code> then <code>Jul 2026</code>.</div>
+          </div>
           <label for="f-query">SuiteQL query</label>
           <textarea id="f-query" rows="8" spellcheck="false" placeholder="SELECT id, tranid, trandate FROM transaction WHERE type = 'SalesOrd'" style="font-family: monospace; font-size: 0.85rem;"></textarea>
-          <div class="hint">Paste or write the SELECT statement. Test it first in NetSuite's SuiteQL Query Tool, then paste it here.</div>
+          <div class="hint">Paste or write the SELECT statement. Use <code>{{period}}</code> where the accounting period name goes. Test the filled-in SQL in NetSuite's SuiteQL Query Tool first.</div>
+          <label for="f-extraQuery">Second SuiteQL query (optional)</label>
+          <textarea id="f-extraQuery" rows="6" spellcheck="false" placeholder="Sales order query — same Period is applied" style="font-family: monospace; font-size: 0.85rem;"></textarea>
+          <div class="hint">Runs in the same job after the first query. The Period box replaces <code>{{period}}</code> here too. Use this for Sales Orders while the first query stays projects.</div>
+          <label for="f-extraTargetTable">Second target SQL table</label>
+          <input type="text" id="f-extraTargetTable" placeholder="dbo.IVSDistributionMargins" />
+          <label for="f-extraPrimaryKeys">Second primary key(s)</label>
+          <input type="text" id="f-extraPrimaryKeys" placeholder="defaults to the keys below" />
+          <div class="hint">Leave blank to reuse the primary key columns from the first query.</div>
           <details>
             <summary style="cursor: pointer; margin: 0.4rem 0;">Advanced: override Script/Deploy ID for this query</summary>
             <div class="row">

@@ -32,7 +32,7 @@ export function reloadSchedules(): void {
       async () => {
         console.log(`[cron] ${new Date().toISOString()} running "${s.name}"`);
         try {
-          const o = await runOne(s.id, { headless: true });
+          const o = await runOne(s.id);
           console.log(`[cron] "${s.name}": ${o.ok ? `ok (${o.rowCount} rows)` : 'failed - ' + o.error}`);
         } catch (e) {
           console.log(`[cron] "${s.name}" skipped: ${e instanceof Error ? e.message : String(e)}`);

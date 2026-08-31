@@ -27,7 +27,7 @@ function configureEnv(): void {
       : path.resolve(__dirname, '..');
   }
   process.env.NSWEB_DIR = path.join(__dirname, 'web');
-  if (!process.env.BROWSER_CHANNEL) process.env.BROWSER_CHANNEL = 'msedge';
+  if (!process.env.BROWSER_CHANNEL) process.env.BROWSER_CHANNEL = 'chrome';
 }
 
 async function boot(): Promise<void> {

@@ -49,9 +49,9 @@ async function loadSources() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><span class="pill ${s.enabled ? 'on' : 'off'}">${s.enabled ? 'on' : 'off'}</span></td>
-      <td>${esc(s.name)}</td>
+      <td>${esc(s.name)}${s.period ? ` <span class="muted">${esc(s.period)}</span>` : ''}</td>
       <td>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(sourceText)}">${esc(sourceText)}${s.type === 'suiteql' && (s.query || '').length > 70 ? '…' : ''}</a>` : esc(sourceText)}</td>
-      <td><code>${esc(s.targetTable)}</code></td>
+      <td><code>${esc(s.targetTable)}</code>${s.extraTargetTable ? `<br><code>${esc(s.extraTargetTable)}</code>` : ''}</td>
       <td>${esc(keys) || '<span class="muted">—</span>'}</td>
       <td>${esc(s.schedule || '') || '<span class="muted">—</span>'}</td>
       <td>${lastRunCell(s)}</td>
@@ -100,6 +100,10 @@ function openForm(source) {
   $('f-name').value = source?.name || '';
   $('f-type').value = source?.type || 'suiteql';
   $('f-query').value = source?.query || '';
+  $('f-extraQuery').value = source?.extraQuery || '';
+  $('f-extraTargetTable').value = source?.extraTargetTable || '';
+  $('f-extraPrimaryKeys').value = (source?.extraPrimaryKeys || []).join(', ');
+  $('f-period').value = source?.period || '';
   $('f-netsuiteId').value = source?.netsuiteId || '';
   $('f-scriptId').value = source?.scriptId || '';
   $('f-deployId').value = source?.deployId || '';
@@ -169,6 +173,13 @@ function readForm() {
     name: $('f-name').value.trim(),
     type,
     query: type === 'suiteql' ? $('f-query').value.trim() : '',
+    extraQuery: type === 'suiteql' ? $('f-extraQuery').value.trim() : '',
+    extraTargetTable: type === 'suiteql' ? $('f-extraTargetTable').value.trim() : '',
+    extraPrimaryKeys:
+      type === 'suiteql'
+        ? $('f-extraPrimaryKeys').value.split(',').map((k) => k.trim()).filter(Boolean)
+        : [],
+    period: type === 'suiteql' ? ($('f-period').value.trim() || undefined) : undefined,
     netsuiteId: type === 'suiteql' ? '' : $('f-netsuiteId').value.trim(),
     scriptId: type === 'suiteql' ? ($('f-scriptId').value.trim() || null) : null,
     deployId: type === 'suiteql' ? ($('f-deployId').value.trim() || null) : null,
@@ -275,9 +286,16 @@ $('btn-login').onclick = async () => {
 };
 $('btn-refresh').onclick = () => { loadSources(); loadHealth(); };
 $('btn-cancel-run').onclick = async () => {
+  $('run-banner').hidden = true;
+  $('btn-cancel-run').hidden = true;
+  document
+    .querySelectorAll('button[data-act="run"], #btn-run-all, #btn-login')
+    .forEach((b) => (b.disabled = false));
   try {
     await api('POST', '/api/cancel');
     await pollStatus();
+    await loadSources();
+    await loadLogs();
   } catch (e) {
     alert(e.message);
   }

@@ -1,7 +1,9 @@
-import { openSession, closeSession, type Session } from './netsuite/browser';
+import { openSession, forceCloseSession, type Session } from './netsuite/browser';
 import { ensureAuthenticated, switchRole } from './netsuite/session';
 import { extract } from './netsuite/extract';
+import { suiteqlParts } from './netsuite/extractSuiteQL';
 import { loadCsvToSql } from './sql/loader';
+import { closePool } from './sql/connection';
 import { getSource, listSources, setLastRun } from './registry';
 import { logLine } from './logger';
 import type { Source } from './types';
@@ -19,27 +21,47 @@ export interface RunOutcome {
 let _running = false;
 let _loggingIn = false;
 let _cancelled = false;
+let _epoch = 0;
 let _activeSession: Session | undefined;
 
 export function isRunning(): boolean {
-  return _running;
+  return _running && !_cancelled;
 }
 export function isLoggingIn(): boolean {
-  return _loggingIn;
+  return _loggingIn && !_cancelled;
+}
+export function isCancelling(): boolean {
+  return false;
 }
 export function setLoggingIn(v: boolean): void {
   _loggingIn = v;
 }
 
-/** Stop the in-flight run by closing the browser. The current source is marked as error. */
-export async function cancelRun(): Promise<boolean> {
-  if (!_running && !_loggingIn) return false;
-  _cancelled = true;
-  logLine('Cancel requested — closing the NetSuite session...');
-  if (_activeSession) {
-    await closeSession(_activeSession).catch(() => {});
-    _activeSession = undefined;
+function markRunningSourcesCancelled(): void {
+  const at = new Date().toISOString();
+  for (const s of listSources()) {
+    if (s.lastRun?.status === 'running') {
+      setLastRun(s.id, { at, status: 'error', message: 'Cancelled' });
+    }
   }
+}
+
+/**
+ * Stop the in-flight run immediately. Clears the busy flag first so the UI cannot
+ * stay stuck on "A run is in progress" while Playwright/SQL wind down.
+ */
+export async function cancelRun(): Promise<boolean> {
+  const hadWork = _running || _loggingIn;
+  _cancelled = true;
+  _epoch += 1;
+  _running = false;
+  _loggingIn = false;
+  markRunningSourcesCancelled();
+  const session = _activeSession;
+  _activeSession = undefined;
+  logLine(hadWork ? 'Cancel requested — stopping the run...' : 'Cancel requested — clearing stuck busy state...');
+  void forceCloseSession(session).catch(() => {});
+  void closePool().catch(() => {});
   return true;
 }
 
@@ -55,13 +77,19 @@ export async function runSources(
   const targets = listSources().filter((s) => (ids ? ids.includes(s.id) : s.enabled));
   if (targets.length === 0) return [];
   if (_running || _loggingIn) throw new Error('A run or login is already in progress');
+  const epoch = _epoch;
   _running = true;
   _cancelled = false;
 
   let session: Session | undefined;
   const outcomes: RunOutcome[] = [];
   try {
-    session = await openSession({ headless: opts.headless ?? true });
+    const needsVisibleBrowser = targets.some((s) =>
+      s.type === 'dataset' || s.type === 'workbook' || s.type === 'report' || s.type === 'suiteql',
+    );
+    const headless = opts.headless ?? !needsVisibleBrowser;
+    if (!headless) logLine('Opening a visible browser — dataset/workbook Export menus need a real window.');
+    session = await openSession({ headless });
     _activeSession = session;
     logLine('Opening NetSuite session...');
     await ensureAuthenticated(session.context, session.page);
@@ -83,39 +111,66 @@ export async function runSources(
           await switchRole(session.page, source.roleId);
           activeRoleId = source.roleId;
         }
-        const ex = await extract(session.page, source);
-        if (ex.rowCount === 0) {
-          const emptyMsg =
-            'Empty export: NetSuite returned 0 rows. SQL table left unchanged — check the dataset/search criteria and filters in NetSuite.';
-          setLastRun(source.id, {
-            at: new Date().toISOString(),
-            status: 'error',
-            rowCount: 0,
-            durationMs: Date.now() - started,
-            message: emptyMsg,
-          });
-          logLine(`[${source.name}] ${emptyMsg}`);
-          outcomes.push({ source, ok: false, error: emptyMsg });
-          continue;
+        const parts =
+          source.type === 'suiteql'
+            ? suiteqlParts(source)
+            : [
+                {
+                  query: source.query ?? '',
+                  targetTable: source.targetTable,
+                  primaryKeys: source.primaryKeys,
+                  suffix: '',
+                },
+              ];
+        let totalRows = 0;
+        let totalInserted = 0;
+        let totalUpdated = 0;
+        const summaries: string[] = [];
+        for (const part of parts) {
+          const src: Source = {
+            ...source,
+            query: part.query,
+            targetTable: part.targetTable,
+            primaryKeys: part.primaryKeys,
+          };
+          const ex = await extract(session.page, src, part.suffix ? { suffix: part.suffix } : undefined);
+          if (_cancelled) throw new Error('Cancelled');
+          if (ex.rowCount === 0) {
+            throw new Error(
+              `Empty export for ${part.targetTable}: NetSuite returned 0 rows. SQL table left unchanged — check the query and filters.`,
+            );
+          }
+          logLine(`[${source.name}] extracted ${ex.rowCount} rows; loading into ${part.targetTable}`);
+          const load = await loadCsvToSql(ex.filePath, src, { recreate: opts.recreate });
+          const modeText =
+            load.mode === 'merge'
+              ? `MERGE (upsert on ${part.primaryKeys.join(', ') || 'key'})`
+              : 'REPLACE (full reload)';
+          const dupNote = load.duplicates > 0 ? ` (collapsed ${load.duplicates} duplicate-key rows)` : '';
+          summaries.push(
+            `${part.targetTable}: ${modeText} - inserted ${load.inserted}, updated ${load.updated}${dupNote}`,
+          );
+          totalRows += ex.rowCount;
+          totalInserted += load.inserted;
+          totalUpdated += load.updated;
         }
-        logLine(`[${source.name}] extracted ${ex.rowCount} rows; loading into ${source.targetTable}`);
-        const load = await loadCsvToSql(ex.filePath, source, { recreate: opts.recreate });
-        const modeText =
-          load.mode === 'merge'
-            ? `MERGE (upsert on ${source.primaryKeys.join(', ') || 'key'})`
-            : 'REPLACE (full reload)';
-        const dupNote = load.duplicates > 0 ? ` (collapsed ${load.duplicates} duplicate-key rows)` : '';
-        const summary = `${modeText} - inserted ${load.inserted}, updated ${load.updated}${dupNote}`;
+        const summary = summaries.join(' | ');
         const secs = Math.round((Date.now() - started) / 1000);
         setLastRun(source.id, {
           at: new Date().toISOString(),
           status: 'success',
-          rowCount: ex.rowCount,
+          rowCount: totalRows,
           durationMs: Date.now() - started,
           message: summary,
         });
         logLine(`[${source.name}] ${summary} (${secs}s)`);
-        outcomes.push({ source, ok: true, rowCount: ex.rowCount, inserted: load.inserted, updated: load.updated });
+        outcomes.push({
+          source,
+          ok: true,
+          rowCount: totalRows,
+          inserted: totalInserted,
+          updated: totalUpdated,
+        });
       } catch (err) {
         const message = _cancelled
           ? 'Cancelled'
@@ -134,9 +189,11 @@ export async function runSources(
     }
   } finally {
     _activeSession = undefined;
-    if (session) await closeSession(session);
-    _running = false;
-    _cancelled = false;
+    void forceCloseSession(session).catch(() => {});
+    if (_epoch === epoch) {
+      _running = false;
+      _cancelled = false;
+    }
   }
   return outcomes;
 }

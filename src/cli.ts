@@ -22,7 +22,7 @@ async function main(): Promise<void> {
       for (const s of sources) {
         const last = s.lastRun ? `${s.lastRun.status} @ ${s.lastRun.at}` : 'never run';
         console.log(
-          `${s.enabled ? '[on] ' : '[off]'} ${s.id}  ${s.name} -> ${s.targetTable}  (${last})`,
+          `${s.enabled ? '[on] ' : '[off]'} ${s.id}  ${s.name} -> ${s.targetTable}${s.extraTargetTable ? ` + ${s.extraTargetTable}` : ''}  (${last})`,
         );
       }
       break;
