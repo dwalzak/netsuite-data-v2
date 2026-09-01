@@ -29,9 +29,8 @@ That upserts all three sources into `config/sources.json` (set `NSDATA_HOME`
 to target an installed app's data folder).
 
 The check source ties out: per location, `income` / `cogs` / `gross_profit`
-should equal report 754, and `SUM(month_revenue)` / `SUM(month_cogs)` on the
-margin tables should match it (cross-location jobs move amounts between tabs;
-`- No Location -` and Home Office are IS-only). `cogs_ex_item_receipts` is
-what the margin tables use when item receipts are excluded.
+should equal report 754, and `SUM(month_revenue)` / `SUM(month_cost)` on the
+margin tables should match it. Item Receipts stay in COGS. `- No Location -`
+and Home Office are IS-only. `cogs_ex_item_receipts` is diagnostic only.
 
 Workbook changes for the new row: `scripts/excel/monthlymargins-no-project.md`.

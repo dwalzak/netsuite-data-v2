@@ -120,9 +120,9 @@ Public Sub SortByActiveColumn()
     If ws.AutoFilterMode Then ws.AutoFilterMode = False
     ws.Range(ws.Cells(HEADER_ROW, 1), ws.Cells(last, LAST_COL)).Sort _
         Key1:=ws.Cells(HEADER_ROW, col), Order1:=order, Header:=xlYes
-    PinNoProjectLast ws, last
+    PinPlugRowsLast ws, last
     FormatProjects ws.Range("A" & FIRST_DATA_ROW & ":A" & last)
-    StyleNoProjectRow ws, last
+    StylePlugRows ws, last
     RestoreFilter ws, last
     ApplyLocationProtection ws
     RestoreWorkbookProtect
@@ -602,7 +602,7 @@ Private Function FillSheet(ByVal ws As Worksheet, ByVal locName As String, ByVal
         " WHERE period_name = " & SqlText(period) & _
         " AND location_name = " & SqlText(locName) & _
         " AND (TRY_CONVERT(float, month_revenue) <> 0 OR TRY_CONVERT(float, month_cost) <> 0)" & _
-        " ORDER BY CASE WHEN project_number = 'No Project' THEN 1 ELSE 0 END," & _
+        " ORDER BY CASE WHEN project_number = 'WIP Absorption' THEN 2 WHEN project_number = 'No Project' THEN 1 ELSE 0 END," & _
         " project_number"
 
     Dim rs As Object
@@ -628,11 +628,12 @@ Private Function FillSheet(ByVal ws As Worksheet, ByVal locName As String, ByVal
     CoerceIds ws.Range("Q" & FIRST_DATA_ROW & ":Q" & last)
     CoerceNums ws.Range("B" & FIRST_DATA_ROW & ":I" & last)
     CoerceDates ws.Range("K" & FIRST_DATA_ROW & ":K" & last)
+    FillPeriodColumn ws, last, period
     ApplyMoneyFormats ws, last
     TrimBelow ws, last
     ApplyDataBorders ws, last
     ApplyLocationFont ws
-    StyleNoProjectRow ws, last
+    StylePlugRows ws, last
     RestoreFilter ws, last
 End Function
 
@@ -641,34 +642,47 @@ Private Function IsNoProject(ByVal v As Variant) As Boolean
     IsNoProject = (StrComp(Trim$(CStr(v)), "No Project", vbTextCompare) = 0)
 End Function
 
-' No Project is a period plug, not a job. Keep it as the last data row.
-Private Sub PinNoProjectLast(ByVal ws As Worksheet, ByVal last As Long)
+Private Function IsWipAbsorption(ByVal v As Variant) As Boolean
+    If IsEmpty(v) Or IsNull(v) Then Exit Function
+    IsWipAbsorption = (StrComp(Trim$(CStr(v)), "WIP Absorption", vbTextCompare) = 0)
+End Function
+
+Private Function IsPlugRow(ByVal v As Variant) As Boolean
+    IsPlugRow = IsNoProject(v) Or IsWipAbsorption(v)
+End Function
+
+' No Project then WIP Absorption, in that order, as the last data rows.
+Private Sub PinNamedRowLast(ByVal ws As Worksheet, ByVal last As Long, ByVal name As String)
     Dim r As Long
-    Dim npRow As Long
+    Dim found As Long
     If last <= FIRST_DATA_ROW Then Exit Sub
-    npRow = 0
+    found = 0
     For r = FIRST_DATA_ROW To last
-        If IsNoProject(ws.Cells(r, COL_PROJECT).Value) Then
-            npRow = r
+        If StrComp(Trim$(CStr(ws.Cells(r, COL_PROJECT).Value & "")), name, vbTextCompare) = 0 Then
+            found = r
             Exit For
         End If
     Next r
-    If npRow = 0 Or npRow = last Then Exit Sub
+    If found = 0 Or found = last Then Exit Sub
     Dim vals As Variant
     Dim below As Variant
-    vals = ws.Range(ws.Cells(npRow, 1), ws.Cells(npRow, LAST_COL)).Value
-    below = ws.Range(ws.Cells(npRow + 1, 1), ws.Cells(last, LAST_COL)).Value
-    ws.Range(ws.Cells(npRow, 1), ws.Cells(last - 1, LAST_COL)).Value = below
+    vals = ws.Range(ws.Cells(found, 1), ws.Cells(found, LAST_COL)).Value
+    below = ws.Range(ws.Cells(found + 1, 1), ws.Cells(last, LAST_COL)).Value
+    ws.Range(ws.Cells(found, 1), ws.Cells(last - 1, LAST_COL)).Value = below
     ws.Range(ws.Cells(last, 1), ws.Cells(last, LAST_COL)).Value = vals
 End Sub
 
-' Bold only. Fills stay alone so the GP% conditional colors still apply.
-Private Sub StyleNoProjectRow(ByVal ws As Worksheet, ByVal last As Long)
+Private Sub PinPlugRowsLast(ByVal ws As Worksheet, ByVal last As Long)
+    PinNamedRowLast ws, last, "No Project"
+    PinNamedRowLast ws, last, "WIP Absorption"
+End Sub
+
+Private Sub StylePlugRows(ByVal ws As Worksheet, ByVal last As Long)
     Dim r As Long
     If last < FIRST_DATA_ROW Then Exit Sub
     ws.Range(ws.Cells(FIRST_DATA_ROW, 1), ws.Cells(last, LAST_COL)).Font.Bold = False
     For r = FIRST_DATA_ROW To last
-        If IsNoProject(ws.Cells(r, COL_PROJECT).Value) Then
+        If IsPlugRow(ws.Cells(r, COL_PROJECT).Value) Then
             ws.Range(ws.Cells(r, 1), ws.Cells(r, LAST_COL)).Font.Bold = True
         End If
     Next r
@@ -695,6 +709,19 @@ Private Sub ApplyMoneyFormats(ByVal ws As Worksheet, ByVal last As Long)
     ws.Range("E" & FIRST_DATA_ROW & ":E" & last).NumberFormat = FMT_PCT
     ws.Range("I" & FIRST_DATA_ROW & ":I" & last).NumberFormat = FMT_PCT
     ws.Range("K" & FIRST_DATA_ROW & ":K" & last).NumberFormat = FMT_DATE
+    If last >= FIRST_DATA_ROW Then
+        ws.Range(ws.Cells(FIRST_DATA_ROW, COL_PERIOD), ws.Cells(last, COL_PERIOD)).NumberFormat = "@"
+    End If
+End Sub
+
+' CopyFromRecordset turns "Aug 2026" into a date (shows as Aug 26). Write the SQL period text back.
+Private Sub FillPeriodColumn(ByVal ws As Worksheet, ByVal last As Long, ByVal period As String)
+    Dim p As String
+    If last < FIRST_DATA_ROW Then Exit Sub
+    p = PeriodText(period)
+    If Len(p) = 0 Then p = Trim$(CStr(period))
+    ws.Range(ws.Cells(FIRST_DATA_ROW, COL_PERIOD), ws.Cells(last, COL_PERIOD)).NumberFormat = "@"
+    ws.Range(ws.Cells(FIRST_DATA_ROW, COL_PERIOD), ws.Cells(last, COL_PERIOD)).Value = p
 End Sub
 
 Public Sub ApplyDataBordersAll()
@@ -1446,6 +1473,7 @@ Private Sub ApplyLocationProtection(ByVal ws As Worksheet)
     ws.Cells.Locked = True
     last = DataLastRow(ws)
     If last < FIRST_DATA_ROW Then last = FIRST_DATA_ROW
+    FillPeriodColumn ws, last, CurrentPeriod()
     ws.Range(ws.Cells(FIRST_DATA_ROW, COL_NOTES), ws.Cells(last, COL_NOTES)).Locked = False
     ApplyLocationFont ws
     FitLocationColumns ws

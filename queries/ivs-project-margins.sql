@@ -14,21 +14,22 @@ SELECT
   '{{period}}' AS period_name,
   x.month_cogs,
   x.month_grni,
-  CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END AS month_cost,
+  x.month_cogs AS month_cost,
   x.month_revenue,
-  x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END AS month_margin,
+  x.month_revenue - x.month_cogs AS month_margin,
   CASE
     WHEN x.month_revenue = 0 THEN 0
-    ELSE (x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END) / x.month_revenue
+    ELSE (x.month_revenue - x.month_cogs) / x.month_revenue
   END AS month_gp_pct,
-  x.cogs,
-  x.grni,
-  CASE WHEN ABS(x.cogs) > 0.01 THEN x.cogs ELSE x.grni END AS cost,
-  x.revenue,
-  x.revenue - CASE WHEN ABS(x.cogs) > 0.01 THEN x.cogs ELSE x.grni END AS margin,
+  CASE WHEN x.outside_lines = 0 THEN x.month_cogs ELSE x.cogs END AS cogs,
+  CASE WHEN x.outside_lines = 0 THEN x.month_grni ELSE x.grni END AS grni,
+  CASE WHEN x.outside_lines = 0 THEN x.month_cogs ELSE x.cogs END AS cost,
+  CASE WHEN x.outside_lines = 0 THEN x.month_revenue ELSE x.revenue END AS revenue,
+  CASE WHEN x.outside_lines = 0 THEN x.month_revenue - x.month_cogs ELSE x.revenue - x.cogs END AS margin,
   CASE
-    WHEN x.revenue = 0 THEN 0
-    ELSE (x.revenue - CASE WHEN ABS(x.cogs) > 0.01 THEN x.cogs ELSE x.grni END) / x.revenue
+    WHEN CASE WHEN x.outside_lines = 0 THEN x.month_revenue ELSE x.revenue END = 0 THEN 0
+    ELSE (CASE WHEN x.outside_lines = 0 THEN x.month_revenue - x.month_cogs ELSE x.revenue - x.cogs END)
+       / CASE WHEN x.outside_lines = 0 THEN x.month_revenue ELSE x.revenue END
   END AS gp_pct,
   CASE WHEN sp.min_loc <> sp.max_loc THEN 'Yes' ELSE '' END AS split
 FROM (
@@ -49,7 +50,7 @@ FROM (
     (e.firstname || ' ') || e.lastname AS salesrep,
     NVL(SUM(CASE
       WHEN ap.periodname = '{{period}}'
-       AND a.acctnumber LIKE '5%' AND t.type <> 'ItemRcpt'
+       AND a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS month_cogs,
     NVL(SUM(CASE
@@ -61,11 +62,16 @@ FROM (
       THEN tal.amount ELSE 0
     END), 0) AS month_revenue,
     NVL(SUM(CASE
-      WHEN a.acctnumber LIKE '5%' AND t.type <> 'ItemRcpt'
+      WHEN a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS cogs,
     NVL(SUM(CASE WHEN a.acctnumber = '239000' THEN tal.amount ELSE 0 END), 0) AS grni,
-    -NVL(SUM(CASE WHEN a.acctnumber LIKE '4%' THEN tal.amount ELSE 0 END), 0) AS revenue
+    -NVL(SUM(CASE WHEN a.acctnumber LIKE '4%' THEN tal.amount ELSE 0 END), 0) AS revenue,
+    NVL(SUM(CASE
+      WHEN ap.periodname <> '{{period}}'
+       AND (a.acctnumber LIKE '4%' OR a.acctnumber LIKE '5%')
+      THEN 1 ELSE 0
+    END), 0) AS outside_lines
   FROM (
     SELECT tl.entity AS job_id
     FROM transaction t
@@ -77,7 +83,6 @@ FROM (
      AND tal.posting = 'T'
     INNER JOIN account a ON a.id = tal.account
     WHERE ap.periodname = '{{period}}'
-      AND t.type <> 'ItemRcpt'
       AND (a.acctnumber LIKE '4%' OR a.acctnumber LIKE '5%')
     GROUP BY tl.entity
     HAVING
@@ -135,7 +140,6 @@ LEFT JOIN (
   INNER JOIN account a ON a.id = tal.account
   LEFT JOIN location loc ON loc.id = tl.location
   WHERE ap.periodname = '{{period}}'
-    AND t.type <> 'ItemRcpt'
     AND (a.acctnumber LIKE '4%' OR a.acctnumber LIKE '5%')
     AND loc.name IS NOT NULL
   GROUP BY tl.entity

@@ -50,7 +50,7 @@ const specs = [
       schedule: null,
       incremental: null,
       notes:
-        'One run: jobs, No Project shops, sales orders, No Project 60/70. 502900 stays in COGS so tabs tie to IS by location (cr=754).',
+        'One run: jobs, No Project, WIP Absorption, sales orders. Month project cost excludes 502900; that account is its own WIP Absorption row so the tab still ties to IS (cr=754).',
       stripSubtotal: false,
       skipNullKeys: false,
       roleId: '1004',
@@ -62,12 +62,22 @@ const specs = [
           primaryKeys: marginKeys,
         },
         {
+          query: loadSql('ivs-wip-absorption-shops.sql'),
+          targetTable: 'dbo.IVSProjectMargins',
+          primaryKeys: marginKeys,
+        },
+        {
           query: loadSql('ivs-distribution-margins.sql'),
           targetTable: 'dbo.IVSDistributionMargins',
           primaryKeys: marginKeys,
         },
         {
           query: loadSql('ivs-no-project-distribution.sql'),
+          targetTable: 'dbo.IVSDistributionMargins',
+          primaryKeys: marginKeys,
+        },
+        {
+          query: loadSql('ivs-wip-absorption-distribution.sql'),
           targetTable: 'dbo.IVSDistributionMargins',
           primaryKeys: marginKeys,
         },

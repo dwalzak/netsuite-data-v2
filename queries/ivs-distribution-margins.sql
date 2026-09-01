@@ -24,21 +24,21 @@ SELECT
   '{{period}}' AS period_name,
   x.month_cogs,
   x.month_grni,
-  CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END AS month_cost,
+  x.month_cogs AS month_cost,
   x.month_revenue,
-  x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END AS month_margin,
+  x.month_revenue - x.month_cogs AS month_margin,
   CASE
     WHEN x.month_revenue = 0 THEN 0
-    ELSE (x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END) / x.month_revenue
+    ELSE (x.month_revenue - x.month_cogs) / x.month_revenue
   END AS month_gp_pct,
   x.month_cogs AS cogs,
   x.month_grni AS grni,
-  CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END AS cost,
+  x.month_cogs AS cost,
   x.month_revenue AS revenue,
-  x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END AS margin,
+  x.month_revenue - x.month_cogs AS margin,
   CASE
     WHEN x.month_revenue = 0 THEN 0
-    ELSE (x.month_revenue - CASE WHEN ABS(x.month_cogs) > 0.01 THEN x.month_cogs ELSE x.month_grni END) / x.month_revenue
+    ELSE (x.month_revenue - x.month_cogs) / x.month_revenue
   END AS gp_pct,
   NULL AS split
 FROM (
@@ -46,7 +46,7 @@ FROM (
     m.so_id,
     loc.name AS location_name,
     NVL(SUM(CASE
-      WHEN a.acctnumber LIKE '5%' AND t.type <> 'ItemRcpt'
+      WHEN a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS month_cogs,
     NVL(SUM(CASE WHEN a.acctnumber = '239000' THEN tal.amount ELSE 0 END), 0) AS month_grni,
@@ -68,7 +68,6 @@ FROM (
   ) m ON m.doc_id = t.id
   WHERE ap.periodname = '{{period}}'
     AND (loc.name = '60 - Distribution' OR loc.name = '70 - Reconditioned')
-    AND t.type <> 'ItemRcpt'
     AND (
       a.acctnumber LIKE '4%'
       OR a.acctnumber LIKE '5%'
