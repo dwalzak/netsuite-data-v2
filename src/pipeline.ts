@@ -2,7 +2,7 @@ import { openSession, forceCloseSession, type Session } from './netsuite/browser
 import { ensureAuthenticated, switchRole } from './netsuite/session';
 import { extract } from './netsuite/extract';
 import { loadCsvToSql } from './sql/loader';
-import { closePool } from './sql/connection';
+import { closePool, getPool } from './sql/connection';
 import { getSource, listSources, setLastRun } from './registry';
 import { logLine } from './logger';
 import type { Source } from './types';
@@ -192,6 +192,10 @@ export async function runSources(
           message: summary,
         });
         logLine(`[${source.name}] ${summary} (${secs}s)`);
+        if (jobs.some((j) => /IVS(Project|Distribution)Margins/i.test(j.targetTable || ''))) {
+          await (await getPool()).request().execute('dbo.usp_RefreshIVSProjectMonthMargins');
+          logLine(`[${source.name}] refreshed dbo.IVSProjectMonthMargins`);
+        }
         outcomes.push({ source, ok: true, rowCount: rowsTotal, inserted: insertedTotal, updated: updatedTotal });
       } catch (err) {
         const message = _cancelled

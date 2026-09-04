@@ -41,7 +41,15 @@ function buildConfig(): mssql.config {
 
 /** Lazily create and reuse a single connection pool. */
 export async function getPool(): Promise<mssql.ConnectionPool> {
-  if (pool && pool.connected) return pool;
+  if (pool && pool.connected) {
+    try {
+      await pool.request().query('SELECT 1');
+      return pool;
+    } catch {
+      // ponytail: Azure 8645 / ECONNRESET leaves pool.connected true. Ceiling: ping every checkout; upgrade is on-error only.
+      await closePool();
+    }
+  }
   pool = await new mssql.ConnectionPool(buildConfig()).connect();
   return pool;
 }
