@@ -25,6 +25,9 @@ GO
 GRANT SELECT ON dbo.vw_IVSMonthlyMargins   TO margins_app;
 GRANT SELECT ON dbo.IVSProjectMonthMargins TO margins_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON dbo.MarginsAppUsers TO margins_app;  -- admin Users tab
+GRANT SELECT ON dbo.IVSMarginDetail   TO margins_app;  -- transaction drill-down
+GRANT SELECT ON dbo.IVSMarginDetailSO TO margins_app;
+GRANT SELECT ON dbo.IVSLocationISTotals TO margins_app;  -- --check ties No Location tab to the IS row
 -- notes write-back: UPDATE on notes only; SELECT needed for the WHERE.
 GRANT SELECT, UPDATE (notes) ON dbo.IVSProjectMargins      TO margins_app;
 GRANT SELECT, UPDATE (notes) ON dbo.IVSDistributionMargins TO margins_app;

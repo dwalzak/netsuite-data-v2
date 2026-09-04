@@ -14,26 +14,27 @@ SELECT
   NULL AS customer_name,
   NULL AS salesrep_id,
   NULL AS salesrep,
+  NULL AS job_writer,
   NULL AS closed_date,
   '{{period}}' AS period_name,
   NVL(np.month_cogs, 0) AS month_cogs,
   NVL(np.month_grni, 0) AS month_grni,
   NVL(np.month_cogs, 0) AS month_cost,
+  NVL(np.month_cost_product, 0) AS month_cost_product,
+  NVL(np.month_cost_labor, 0) AS month_cost_labor,
+  NVL(np.month_cost_other, 0) AS month_cost_other,
   NVL(np.month_revenue, 0) AS month_revenue,
   NVL(np.month_revenue, 0) - NVL(np.month_cogs, 0) AS month_margin,
-  CASE
-    WHEN NVL(np.month_revenue, 0) = 0 THEN 0
-    ELSE (NVL(np.month_revenue, 0) - NVL(np.month_cogs, 0)) / np.month_revenue
-  END AS month_gp_pct,
+  NULL AS month_gp_pct,
   NVL(np.month_cogs, 0) AS cogs,
   NVL(np.month_grni, 0) AS grni,
   NVL(np.month_cogs, 0) AS cost,
+  NVL(np.month_cost_product, 0) AS cost_product,
+  NVL(np.month_cost_labor, 0) AS cost_labor,
+  NVL(np.month_cost_other, 0) AS cost_other,
   NVL(np.month_revenue, 0) AS revenue,
   NVL(np.month_revenue, 0) - NVL(np.month_cogs, 0) AS margin,
-  CASE
-    WHEN NVL(np.month_revenue, 0) = 0 THEN 0
-    ELSE (NVL(np.month_revenue, 0) - NVL(np.month_cogs, 0)) / np.month_revenue
-  END AS gp_pct,
+  NULL AS gp_pct,
   NULL AS split
 FROM location loc
 LEFT JOIN (
@@ -43,6 +44,20 @@ LEFT JOIN (
       WHEN a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS month_cogs,
+    NVL(SUM(CASE
+      WHEN a.acctnumber LIKE '501%' AND a.acctnumber <> '501200'
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_product,
+    NVL(SUM(CASE
+      WHEN a.acctnumber IN ('501200','502100','502200','502300','502400','502800','502810','502999')
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_labor,
+    NVL(SUM(CASE
+      WHEN a.acctnumber LIKE '5%'
+       AND a.acctnumber NOT LIKE '501%'
+       AND a.acctnumber NOT LIKE '502%'
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_other,
     NVL(SUM(CASE WHEN a.acctnumber = '239000' THEN tal.amount ELSE 0 END), 0) AS month_grni,
     -NVL(SUM(CASE WHEN a.acctnumber LIKE '4%' THEN tal.amount ELSE 0 END), 0) AS month_revenue
   FROM transaction t

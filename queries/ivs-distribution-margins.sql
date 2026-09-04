@@ -20,11 +20,15 @@ SELECT
   cust.companyname AS customer_name,
   cust.salesrep AS salesrep_id,
   (e.firstname || ' ') || e.lastname AS salesrep,
+  NVL((ew.firstname || ' ') || ew.lastname, (jw.firstname || ' ') || jw.lastname) AS job_writer,
   NULL AS closed_date,
   '{{period}}' AS period_name,
   x.month_cogs,
   x.month_grni,
   x.month_cogs AS month_cost,
+  x.month_cost_product,
+  x.month_cost_labor,
+  x.month_cost_other,
   x.month_revenue,
   x.month_revenue - x.month_cogs AS month_margin,
   CASE
@@ -34,13 +38,17 @@ SELECT
   x.month_cogs AS cogs,
   x.month_grni AS grni,
   x.month_cogs AS cost,
+  x.month_cost_product AS cost_product,
+  x.month_cost_labor AS cost_labor,
+  x.month_cost_other AS cost_other,
   x.month_revenue AS revenue,
   x.month_revenue - x.month_cogs AS margin,
   CASE
     WHEN x.month_revenue = 0 THEN 0
     ELSE (x.month_revenue - x.month_cogs) / x.month_revenue
   END AS gp_pct,
-  NULL AS split
+  NULL AS split,
+  jproj.entityid AS job_project_number
 FROM (
   SELECT
     m.so_id,
@@ -49,6 +57,20 @@ FROM (
       WHEN a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS month_cogs,
+    NVL(SUM(CASE
+      WHEN a.acctnumber LIKE '501%' AND a.acctnumber <> '501200'
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_product,
+    NVL(SUM(CASE
+      WHEN a.acctnumber IN ('501200','502100','502200','502300','502400','502800','502810','502999')
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_labor,
+    NVL(SUM(CASE
+      WHEN a.acctnumber LIKE '5%'
+       AND a.acctnumber NOT LIKE '501%'
+       AND a.acctnumber NOT LIKE '502%'
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_other,
     NVL(SUM(CASE WHEN a.acctnumber = '239000' THEN tal.amount ELSE 0 END), 0) AS month_grni,
     -NVL(SUM(CASE WHEN a.acctnumber LIKE '4%' THEN tal.amount ELSE 0 END), 0) AS month_revenue
   FROM transaction t
@@ -81,4 +103,7 @@ FROM (
 INNER JOIN transaction so ON so.id = x.so_id
 LEFT JOIN customer cust ON cust.id = so.entity
 LEFT JOIN employee e ON e.id = cust.salesrep
+LEFT JOIN job jproj ON jproj.id = so.job
+LEFT JOIN employee ew ON ew.id = so.custbody_rx_jobwriter
+LEFT JOIN employee jw ON jw.id = jproj.custentity_rx_jobwriterproject
 ORDER BY so.tranid

@@ -10,11 +10,15 @@ SELECT
   x.customer_name,
   x.salesrep_id,
   x.salesrep,
+  x.job_writer,
   CASE WHEN x.status = 'Closed' THEN cls.closed_date ELSE NULL END AS closed_date,
   '{{period}}' AS period_name,
   x.month_cogs,
   x.month_grni,
   x.month_cogs AS month_cost,
+  x.month_cost_product,
+  x.month_cost_labor,
+  x.month_cost_other,
   x.month_revenue,
   x.month_revenue - x.month_cogs AS month_margin,
   CASE
@@ -24,6 +28,9 @@ SELECT
   CASE WHEN x.outside_lines = 0 THEN x.month_cogs ELSE x.cogs END AS cogs,
   CASE WHEN x.outside_lines = 0 THEN x.month_grni ELSE x.grni END AS grni,
   CASE WHEN x.outside_lines = 0 THEN x.month_cogs ELSE x.cogs END AS cost,
+  CASE WHEN x.outside_lines = 0 THEN x.month_cost_product ELSE x.cost_product END AS cost_product,
+  CASE WHEN x.outside_lines = 0 THEN x.month_cost_labor ELSE x.cost_labor END AS cost_labor,
+  CASE WHEN x.outside_lines = 0 THEN x.month_cost_other ELSE x.cost_other END AS cost_other,
   CASE WHEN x.outside_lines = 0 THEN x.month_revenue ELSE x.revenue END AS revenue,
   CASE WHEN x.outside_lines = 0 THEN x.month_revenue - x.month_cogs ELSE x.revenue - x.cogs END AS margin,
   CASE
@@ -48,11 +55,29 @@ FROM (
     cust.companyname AS customer_name,
     cust.salesrep AS salesrep_id,
     (e.firstname || ' ') || e.lastname AS salesrep,
+    (ew.firstname || ' ') || ew.lastname AS job_writer,
     NVL(SUM(CASE
       WHEN ap.periodname = '{{period}}'
        AND a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS month_cogs,
+    NVL(SUM(CASE
+      WHEN ap.periodname = '{{period}}'
+       AND a.acctnumber LIKE '501%' AND a.acctnumber <> '501200'
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_product,
+    NVL(SUM(CASE
+      WHEN ap.periodname = '{{period}}'
+       AND a.acctnumber IN ('501200','502100','502200','502300','502400','502800','502810','502999')
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_labor,
+    NVL(SUM(CASE
+      WHEN ap.periodname = '{{period}}'
+       AND a.acctnumber LIKE '5%'
+       AND a.acctnumber NOT LIKE '501%'
+       AND a.acctnumber NOT LIKE '502%'
+      THEN tal.amount ELSE 0
+    END), 0) AS month_cost_other,
     NVL(SUM(CASE
       WHEN ap.periodname = '{{period}}' AND a.acctnumber = '239000'
       THEN tal.amount ELSE 0
@@ -65,6 +90,20 @@ FROM (
       WHEN a.acctnumber LIKE '5%' AND a.acctnumber <> '502900'
       THEN tal.amount ELSE 0
     END), 0) AS cogs,
+    NVL(SUM(CASE
+      WHEN a.acctnumber LIKE '501%' AND a.acctnumber <> '501200'
+      THEN tal.amount ELSE 0
+    END), 0) AS cost_product,
+    NVL(SUM(CASE
+      WHEN a.acctnumber IN ('501200','502100','502200','502300','502400','502800','502810','502999')
+      THEN tal.amount ELSE 0
+    END), 0) AS cost_labor,
+    NVL(SUM(CASE
+      WHEN a.acctnumber LIKE '5%'
+       AND a.acctnumber NOT LIKE '501%'
+       AND a.acctnumber NOT LIKE '502%'
+      THEN tal.amount ELSE 0
+    END), 0) AS cost_other,
     NVL(SUM(CASE WHEN a.acctnumber = '239000' THEN tal.amount ELSE 0 END), 0) AS grni,
     -NVL(SUM(CASE WHEN a.acctnumber LIKE '4%' THEN tal.amount ELSE 0 END), 0) AS revenue,
     NVL(SUM(CASE
@@ -101,6 +140,7 @@ FROM (
   INNER JOIN location loc ON loc.id = tl.location
   LEFT JOIN customer cust ON cust.id = j.customer
   LEFT JOIN employee e ON e.id = cust.salesrep
+  LEFT JOIN employee ew ON ew.id = j.custentity_rx_jobwriterproject
   WHERE a.acctnumber LIKE '4%'
      OR a.acctnumber LIKE '5%'
      OR a.acctnumber = '239000'
@@ -115,6 +155,9 @@ FROM (
     cust.salesrep,
     e.firstname,
     e.lastname,
+    j.custentity_rx_jobwriterproject,
+    ew.firstname,
+    ew.lastname,
     loc.name
 ) x
 LEFT JOIN (

@@ -1,12 +1,14 @@
+import { parse } from 'csv-parse/sync';
+
 export interface ExtractResult {
   filePath: string;
   rowCount: number;
   format: 'csv' | 'xlsx';
 }
 
-/** Count data rows in a CSV string (excludes the header line). */
+/** Count data records in a CSV string (excludes the header). Parses, so quoted multi-line fields (memos) count once. */
 export function countCsvRows(csv: string): number {
-  const trimmed = csv.replace(/\r\n/g, '\n').trim();
-  if (!trimmed) return 0;
-  return Math.max(0, trimmed.split('\n').length - 1);
+  if (!csv.trim()) return 0;
+  const grid = parse(csv, { bom: true, skip_empty_lines: true, relax_column_count: true }) as string[][];
+  return Math.max(0, grid.length - 1);
 }

@@ -63,7 +63,8 @@ export function inferPhysicalKey(sql: string, alias: string): string | null {
 
 /** Nested / grouped SuiteQL already has a WHERE+ORDER BY. Keyset paging appends a second ORDER BY and NetSuite returns "Failed to parse SQL". Those queries are also well under the 5k cap. */
 export function shouldPageSuiteQL(sql: string): boolean {
-  return (sql.match(/\bSELECT\b/gi)?.length ?? 0) <= 1;
+  const code = sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  return (code.match(/\bSELECT\b/gi)?.length ?? 0) <= 1;
 }
 
 function stripTrailingOrderFetch(sql: string): string {

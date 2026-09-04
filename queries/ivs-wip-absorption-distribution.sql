@@ -13,21 +13,29 @@ SELECT
   NULL AS customer_name,
   NULL AS salesrep_id,
   NULL AS salesrep,
+  NULL AS job_writer,
   NULL AS closed_date,
   '{{period}}' AS period_name,
   NVL(w.month_cogs, 0) AS month_cogs,
   0 AS month_grni,
   NVL(w.month_cogs, 0) AS month_cost,
+  0 AS month_cost_product,
+  NVL(w.month_cogs, 0) AS month_cost_labor,
+  0 AS month_cost_other,
   0 AS month_revenue,
   0 - NVL(w.month_cogs, 0) AS month_margin,
-  0 AS month_gp_pct,
+  NULL AS month_gp_pct,
   NVL(w.month_cogs, 0) AS cogs,
   0 AS grni,
   NVL(w.month_cogs, 0) AS cost,
+  0 AS cost_product,
+  NVL(w.month_cogs, 0) AS cost_labor,
+  0 AS cost_other,
   0 AS revenue,
   0 - NVL(w.month_cogs, 0) AS margin,
-  0 AS gp_pct,
-  NULL AS split
+  NULL AS gp_pct,
+  NULL AS split,
+  NULL AS job_project_number
 FROM location loc
 LEFT JOIN (
   SELECT
