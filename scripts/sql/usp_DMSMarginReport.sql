@@ -118,6 +118,7 @@ BEGIN
 END
 GO
 
+-- Read-only. Full lock-down (roles + writes limited to 3 tables) is scripts/sql/MarginsApp.sql.
 GRANT SELECT  ON dbo.tvf_DMSMarginLines  TO margins_app;
 GRANT EXECUTE ON dbo.usp_DMSMarginReport TO margins_app;
 GO
